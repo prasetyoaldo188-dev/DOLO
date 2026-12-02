@@ -2,12 +2,15 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 berfokus pada fondasi project yang bersih, aman, dan siap dikembangkan. Fitur pengunduhan belum diimplementasikan pada tahap ini.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Fitur pengunduhan belum diimplementasikan pada tahap ini.
 
 ## Status pengembangan
 
 - Phase 1 — Foundation: selesai dan terverifikasi CI (unit test, lint, dan debug APK).
-- Phase 2 — Fitur inti downloader: belum dimulai.
+- Phase 2 — UI/UX design system: implemented. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
+- Fitur analisis tautan, ekstraksi media, unduhan, riwayat, dan pengelolaan file: belum aktif.
+
+Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja dinonaktifkan dan dijelaskan sampai fitur pemrosesan benar-benar tersedia.
 
 ## Prinsip arsitektur
 
@@ -49,6 +52,36 @@ Versi dependency dikunci melalui `gradle/libs.versions.toml`.
 
 Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistribusikan.
 
+## Navigasi dan layar
+
+Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
+
+1. **Beranda** — input tautan, tombol tempel, penjelasan status fitur, catatan privasi, dan ringkasan fitur yang sedang disiapkan.
+2. **Unduhan** — filter Semua/Aktif/Selesai/Gagal dan empty state yang berubah sesuai filter.
+3. **File Saya** — filter Semua/Video/Audio/Gambar dan empty state sesuai jenis file.
+4. **Pengaturan** — pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
+
+Perilaku navigasi:
+
+- Destinasi aktif ditandai dengan indikator, warna, dan label.
+- State layar disimpan selama perpindahan tab menggunakan `rememberSaveableStateHolder`.
+- Tombol kembali dari tab selain Beranda mengembalikan pengguna ke Beranda.
+- Pilihan tema berlaku langsung dan disimpan selama sesi aplikasi. Belum ada DataStore atau penyimpanan persisten.
+
+## Design system
+
+- Palet utama berasal dari identitas teal DOLO `#00696B`, dengan aksen teal terang pada mode gelap.
+- Warna semantik Material 3 mencakup background, surface, surface container, outline, primary, secondary, dan error.
+- Tipografi memakai font sistem dengan skala display, headline, title, body, dan label.
+- Radius dibatasi pada 6, 10, 14, 20, dan 28 dp; chip filter menggunakan bentuk kapsul karena fungsi seleksinya.
+- Komponen bersama: top bar, bottom bar, card, section header, icon tile, status tag, info row, action row, filter chip, empty state, dan dialog informasi.
+- Ikon berupa vector drawable kustom; tidak memakai library ikon tambahan.
+- Tidak ada gradient dekoratif, glassmorphism, glow, emoji, atau data contoh palsu.
+- Kontras teks dan batas kontrol mengikuti WCAG AA; target sentuh utama minimal 48 dp.
+- Layout memakai lebar maksimum 680 dp, scroll vertikal, safe inset, dan `imePadding` agar tetap nyaman di layar sempit maupun lebar.
+
+Detail keputusan desain ada di [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md).
+
 ## Struktur project
 
 ```text
@@ -62,12 +95,32 @@ DOLO/
 │       │   ├── java/id/prasetyoaldo/dolo/
 │       │   │   ├── MainActivity.kt
 │       │   │   └── ui/
-│       │   │       ├── home/HomeScreen.kt
+│       │   │       ├── DoloApp.kt
+│       │   │       ├── components/DoloComponents.kt
+│       │   │       ├── navigation/DoloDestination.kt
+│       │   │       ├── screens/
+│       │   │       │   ├── home/HomeScreen.kt
+│       │   │       │   ├── downloads/DownloadsScreen.kt
+│       │   │       │   ├── files/FilesScreen.kt
+│       │   │       │   └── settings/SettingsScreen.kt
 │       │   │       └── theme/
+│       │   │           ├── Color.kt
+│       │   │           ├── Shape.kt
+│       │   │           ├── Theme.kt
+│       │   │           ├── ThemeMode.kt
+│       │   │           └── Type.kt
 │       │   └── res/
-│       ├── test/java/id/prasetyoaldo/dolo/AppIdentityTest.kt
+│       │       ├── drawable/
+│       │       ├── mipmap-anydpi-v26/
+│       │       ├── values/
+│       │       └── values-night/
+│       ├── test/java/id/prasetyoaldo/dolo/
+│       │   ├── AppIdentityTest.kt
+│       │   └── ui/navigation/DoloDestinationTest.kt
 │       └── androidTest/java/id/prasetyoaldo/dolo/MainActivityTest.kt
-├── docs/PHASE-1-FOUNDATION.md
+├── docs/
+│   ├── PHASE-1-FOUNDATION.md
+│   └── PHASE-2-UI-UX-DESIGN-SYSTEM.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -120,10 +173,12 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 5. Menjalankan unit test.
 6. Menjalankan lint.
 7. Membuat debug APK.
-8. Mengunggah debug APK sebagai artifact.
+8. Memverifikasi identitas APK.
+9. Mengunggah debug APK sebagai artifact.
 
 Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
 ## Dokumentasi
 
 - [docs/PHASE-1-FOUNDATION.md](docs/PHASE-1-FOUNDATION.md)
+- [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md)

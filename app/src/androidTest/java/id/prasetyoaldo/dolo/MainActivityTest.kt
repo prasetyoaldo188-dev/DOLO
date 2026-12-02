@@ -1,8 +1,10 @@
 package id.prasetyoaldo.dolo
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -15,8 +17,22 @@ class MainActivityTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun homeScreenShowsBrandAndFoundationStatus() {
-        composeTestRule.onNodeWithText("Social Downloader").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Fondasi Phase 1").assertIsDisplayed()
+    fun homeScreenShowsHonestEntryState() {
+        composeTestRule
+            .onNodeWithText("Simpan media sosial, tetap di perangkatmu.")
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Analisis tautan")
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun bottomNavigationOpensSettings() {
+        composeTestRule
+            .onNodeWithText("Pengaturan")
+            .performClick()
+        composeTestRule
+            .onNodeWithText("Atur tampilan dan pelajari cara DOLO bekerja.")
+            .assertIsDisplayed()
     }
 }
