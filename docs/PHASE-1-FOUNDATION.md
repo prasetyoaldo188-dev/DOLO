@@ -140,10 +140,20 @@ Workflow `android-ci.yml` berjalan pada push dan pull request ke `main`, serta d
 - [x] Unit test dan instrumented test dasar.
 - [x] Workflow GitHub Actions.
 - [x] Dokumentasi project.
-- [ ] Build, lint, dan unit test terverifikasi di CI.
-- [ ] Debug APK berhasil dibuat dan diunggah sebagai artifact.
+- [x] Build, lint, dan unit test terverifikasi di CI.
+- [x] Debug APK berhasil dibuat dan diunggah sebagai artifact.
 
-Kriteria yang belum tercentang akan diperbarui setelah workflow CI selesai.
+## Catatan verifikasi
+
+Workflow CI berhasil pada commit `a14f8f5`:
+
+- Unit test: berhasil.
+- Lint: berhasil.
+- Build debug APK: berhasil.
+- Verifikasi identitas APK (`id.prasetyoaldo.dolo`, versionCode 1, versionName 0.1.0): berhasil.
+- Artifact `dolo-debug-apk` berhasil diunggah.
+
+Instrumented test sudah tersedia di `app/src/androidTest`, tetapi belum dijalankan di CI karena workflow tidak menyediakan emulator.
 
 ## Batasan lingkungan implementasi
 

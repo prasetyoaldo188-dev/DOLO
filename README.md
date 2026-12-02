@@ -6,7 +6,7 @@ Phase 1 berfokus pada fondasi project yang bersih, aman, dan siap dikembangkan. 
 
 ## Status pengembangan
 
-- Phase 1 — Foundation: implementasi selesai, menunggu verifikasi CI.
+- Phase 1 — Foundation: selesai dan terverifikasi CI (unit test, lint, dan debug APK).
 - Phase 2 — Fitur inti downloader: belum dimulai.
 
 ## Prinsip arsitektur
@@ -122,7 +122,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 7. Membuat debug APK.
 8. Mengunggah debug APK sebagai artifact.
 
-Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret.
+Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
 ## Dokumentasi
 
