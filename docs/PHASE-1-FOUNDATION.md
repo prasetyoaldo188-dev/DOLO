@@ -37,7 +37,7 @@ Struktur kode saat ini:
 | versionCode | `1` |
 | minSdk | 26 |
 | targetSdk | 37 |
-| compileSdk | 37 |
+| compileSdk | 37.1 |
 
 Application ID adalah identitas permanen. Jangan mengubahnya setelah aplikasi dipakai untuk distribusi.
 
@@ -128,7 +128,7 @@ Perintah:
 
 ## CI
 
-Workflow `android-ci.yml` berjalan pada push dan pull request ke `main`, serta dapat dijalankan manual. Workflow menyiapkan JDK 17, Gradle, dan Android SDK 37, lalu menjalankan unit test, lint, build debug APK, dan mengunggah APK sebagai artifact.
+Workflow `android-ci.yml` berjalan pada push dan pull request ke `main`, serta dapat dijalankan manual. Workflow menyiapkan JDK 17, Gradle, dan Android SDK 37.1, lalu menjalankan unit test, lint, build debug APK, dan mengunggah APK sebagai artifact.
 
 ## Kriteria penyelesaian
 
@@ -147,4 +147,4 @@ Kriteria yang belum tercentang akan diperbarui setelah workflow CI selesai.
 
 ## Batasan lingkungan implementasi
 
-Implementasi dilakukan pada lingkungan Termux tanpa Android SDK lokal. Verifikasi build, lint, unit test, dan pembuatan APK dilakukan melalui GitHub Actions yang menyediakan JDK 17 dan Android SDK 37.
+Implementasi dilakukan pada lingkungan Termux tanpa Android SDK lokal. Verifikasi build, lint, unit test, dan pembuatan APK dilakukan melalui GitHub Actions yang menyediakan JDK 17 dan Android SDK 37.1.

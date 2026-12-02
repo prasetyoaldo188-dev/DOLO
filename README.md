@@ -28,7 +28,8 @@ Phase 1 berfokus pada fondasi project yang bersih, aman, dan siap dikembangkan. 
 | Gradle | 9.6.0 |
 | UI | Jetpack Compose + Material 3 |
 | Compose BOM | 2026.12.00 |
-| compileSdk / targetSdk | 37 |
+| compileSdk | 37.1 |
+| targetSdk | 37 |
 | minSdk | 26 (Android 8.0) |
 | Java toolchain | JDK 17 |
 | Unit test | JUnit 4.13.2 |
@@ -83,12 +84,12 @@ DOLO/
 1. Install Android Studio versi terbaru yang mendukung Android Gradle Plugin 9.5.
 2. Buka folder root project DOLO.
 3. Biarkan Gradle menyinkronkan dependency.
-4. Pastikan SDK Platform 37 dan Build Tools 37.0.0 terpasang.
+4. Pastikan SDK Platform 37.1 dan Build Tools 37.0.0 terpasang.
 5. Jalankan konfigurasi `app` pada emulator atau perangkat dengan Android 8.0 ke atas.
 
 ## Cara menjalankan build
 
-Prasyarat: JDK 17 dan Android SDK dengan platform 37 serta build tools 37.0.0.
+Prasyarat: JDK 17 dan Android SDK dengan platform 37.1 serta build tools 37.0.0.
 
 ```bash
 ./gradlew testDebugUnitTest
@@ -115,7 +116,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 1. Checkout repository.
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
-4. Menyiapkan Android SDK 37.
+4. Menyiapkan Android SDK 37.1.
 5. Menjalankan unit test.
 6. Menjalankan lint.
 7. Membuat debug APK.
