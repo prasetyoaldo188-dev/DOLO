@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">DOLO</string>
+    <string name="app_full_name">DOLO — Social Downloader</string>
+    <string name="home_tagline">Social Downloader</string>
+    <string name="home_description">Penyimpan media sosial yang mengutamakan privasi. Data pengaturan dan file unduhan tetap berada di perangkatmu.</string>
+    <string name="home_phase_label">PHASE 1 · FOUNDATION</string>
+    <string name="home_status_title">Fondasi Phase 1</string>
+    <string name="home_status_body">Struktur project, tema, dan CI sudah disiapkan. Fitur pengunduhan akan dibangun pada fase berikutnya.</string>
+    <string name="home_principle_local_first">Local-first: data dan file tetap di perangkat.</string>
+    <string name="home_principle_no_account">Tanpa akun, tanpa backend, tanpa database cloud.</string>
+    <string name="home_principle_hybrid">Hybrid online-offline sesuai kebutuhan fitur.</string>
+    <string name="home_version">v%1$s · Phase 1</string>
+</resources>

@@ -1,0 +1,32 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration
+local.properties
+secrets.properties
+.env
+.env.*
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+captures/
+.cxx/
+
+# Signing material
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+
+# Generated files
+.DS_Store
+Thumbs.db
+*.log
