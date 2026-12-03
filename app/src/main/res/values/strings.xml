@@ -22,7 +22,7 @@
     <string name="home_analyze">Periksa tautan</string>
     <string name="home_analyze_unavailable">Pemrosesan media belum tersedia pada versi ini.</string>
     <string name="home_privacy_title">Tetap lokal</string>
-    <string name="home_privacy_body">Tautan diperiksa di perangkat dan tidak disimpan, dibuka, atau dikirim ke server.</string>
+    <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.</string>
     <string name="home_preparing_title">Setelah tautan dikenali</string>
     <string name="home_preparing_desc">Pemilihan format dan unduhan akan tersedia pada tahap berikutnya.</string>
     <string name="home_feature_format_title">Pilih format</string>
@@ -89,6 +89,70 @@
     <string name="url_status_invalid_body">Periksa kembali alamat tautan, termasuk awalan https://.</string>
     <string name="url_status_unsafe_title">Tautan tidak aman</string>
     <string name="url_status_unsafe_body">DOLO menolak alamat lokal, IP, kredensial, atau port yang tidak aman.</string>
+
+    <string name="home_metadata_action">Ambil metadata</string>
+    <string name="home_metadata_helper">DOLO membuka halaman publik langsung dari perangkat. Tanpa akun dan tanpa server DOLO.</string>
+
+    <string name="scraper_loading_title">Mengambil metadata</string>
+    <string name="scraper_loading_body">DOLO membaca halaman publik langsung dari perangkat.</string>
+    <string name="scraper_cancel">Batalkan</string>
+    <string name="scraper_retry">Coba lagi</string>
+
+    <string name="scraper_tag_success">Berhasil</string>
+    <string name="scraper_tag_partial">Sebagian</string>
+    <string name="scraper_tag_processing">Diproses</string>
+    <string name="scraper_tag_cancelled">Dibatalkan</string>
+    <string name="scraper_tag_idle">Siap</string>
+    <string name="scraper_tag_failed">Gagal</string>
+
+    <string name="scraper_idle_title">Belum ada metadata</string>
+    <string name="scraper_idle_body">Minta metadata setelah tautan dikenali.</string>
+    <string name="scraper_success_title">Metadata ditemukan</string>
+    <string name="scraper_success_body">Judul dan deskripsi publik berhasil dibaca.</string>
+    <string name="scraper_partial_title">Metadata terbatas</string>
+    <string name="scraper_partial_body">Sebagian metadata publik tersedia, tetapi tidak semuanya.</string>
+    <string name="scraper_unsupported_platform_title">Platform belum didukung</string>
+    <string name="scraper_unsupported_platform_body">DOLO belum memiliki pembaca metadata untuk platform ini.</string>
+    <string name="scraper_unsupported_domain_title">Domain belum didukung</string>
+    <string name="scraper_unsupported_domain_body">Domain ini tidak ada di katalog DOLO.</string>
+    <string name="scraper_content_type_title">Bukan halaman HTML</string>
+    <string name="scraper_content_type_body">Tautan ini mengarah ke jenis konten yang tidak dibaca DOLO.</string>
+    <string name="scraper_invalid_url_title">Tautan tidak valid</string>
+    <string name="scraper_invalid_url_body">Periksa kembali alamat tautan lalu coba lagi.</string>
+    <string name="scraper_unsafe_url_title">Tautan ditolak</string>
+    <string name="scraper_unsafe_url_body">Tautan tidak lolos pemeriksaan keamanan DOLO.</string>
+    <string name="scraper_dns_title">Alamat tujuan ditolak</string>
+    <string name="scraper_dns_body">Domain mengarah ke alamat yang tidak diizinkan.</string>
+    <string name="scraper_redirect_title">Pengalihan ditolak</string>
+    <string name="scraper_redirect_body">Pengalihan keluar dari platform atau menuju alamat yang tidak aman.</string>
+    <string name="scraper_http_title">Server menolak permintaan</string>
+    <string name="scraper_http_body">Halaman tidak mengembalikan respons yang bisa dibaca.</string>
+    <string name="scraper_network_title">Jaringan tidak tersedia</string>
+    <string name="scraper_network_body">Periksa koneksi internet lalu coba lagi.</string>
+    <string name="scraper_timeout_title">Permintaan melewati batas waktu</string>
+    <string name="scraper_timeout_body">Server terlalu lama merespons. Coba lagi nanti.</string>
+    <string name="scraper_too_large_title">Halaman terlalu besar</string>
+    <string name="scraper_too_large_body">Ukuran halaman melewati batas aman DOLO.</string>
+    <string name="scraper_restricted_title">Akses halaman dibatasi</string>
+    <string name="scraper_restricted_body">Halaman ini meminta login atau membatasi akses publik.</string>
+    <string name="scraper_parse_title">Metadata tidak terbaca</string>
+    <string name="scraper_parse_body">Halaman berhasil diambil, tetapi metadata publiknya tidak dapat dibaca.</string>
+    <string name="scraper_cancelled_title">Pengambilan dibatalkan</string>
+    <string name="scraper_cancelled_body">Tidak ada permintaan yang dilanjutkan.</string>
+
+    <string name="scraper_result_platform">Platform</string>
+    <string name="scraper_result_kind">Jenis</string>
+    <string name="scraper_result_domain">Domain</string>
+    <string name="scraper_result_short_link">Tautan pendek</string>
+    <string name="scraper_result_short_link_value">Sudah diarahkan</string>
+    <string name="scraper_result_title">Judul</string>
+    <string name="scraper_result_description">Deskripsi</string>
+    <string name="scraper_result_site">Situs</string>
+    <string name="scraper_result_author">Penulis</string>
+    <string name="scraper_result_canonical">Canonical</string>
+    <string name="scraper_result_preview">Gambar pratinjau</string>
+    <string name="scraper_result_empty_metadata">Halaman ini tidak memuat metadata publik yang bisa ditampilkan.</string>
+    <string name="scraper_result_metadata_only">Hanya metadata. Unduhan media belum tersedia pada versi ini.</string>
 
     <string name="network_status_unknown">Memeriksa jaringan</string>
     <string name="network_status_offline">Offline</string>
@@ -161,11 +225,11 @@
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Tautan yang kamu masukkan diperiksa di perangkat tanpa dibuka, disimpan, atau dikirim ke server.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Pilihan tema disimpan secara lokal di perangkat. Pemrosesan media dan unduhan belum aktif pada versi ini.</string>
+    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Pemrosesan media dan unduhan belum aktif pada versi ini.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
     <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk indikator konektivitas serta fitur online pada fase berikutnya. Tidak ada izin penyimpanan luas. Izin tambahan akan diminta hanya saat fitur yang membutuhkannya tersedia.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
-    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan berjalan di perangkat tanpa membuka tautan.\n\nTautan pendek dikenali, tetapi tujuan akhirnya tidak diperiksa. Pemrosesan media dan unduhan belum aktif pada versi 0.1.0.</string>
+    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Pemrosesan media dan unduhan belum aktif pada versi 0.1.0.</string>
     <string name="settings_about_dialog_title">Tentang DOLO</string>
     <string name="settings_about_dialog_body">DOLO — Social Downloader\nVersi %1$s\n\nAplikasi Android native dengan Jetpack Compose dan Material 3. Dibangun local-first tanpa akun dan tanpa backend privat.</string>
 </resources>

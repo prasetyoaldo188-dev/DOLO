@@ -8,9 +8,16 @@ import id.prasetyoaldo.dolo.data.network.http.DoloHttpClient
 import id.prasetyoaldo.dolo.data.repository.DownloadHistoryRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.NetworkConnectivityRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.SettingsRepositoryImpl
+import id.prasetyoaldo.dolo.data.scraper.ScraperRepositoryImpl
+import id.prasetyoaldo.dolo.data.scraper.adapter.PlatformScraperRegistry
+import id.prasetyoaldo.dolo.data.scraper.fetch.SafeHttpFetcher
+import id.prasetyoaldo.dolo.data.scraper.parser.HtmlMetadataParser
+import id.prasetyoaldo.dolo.data.scraper.transport.OkHttpScraperTransport
+import id.prasetyoaldo.dolo.data.scraper.transport.ScraperHttpClient
 import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
+import id.prasetyoaldo.dolo.domain.repository.ScraperRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
 import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import kotlinx.coroutines.CoroutineScope
@@ -38,4 +45,15 @@ class AppContainer(context: Context) {
     val urlDetectionRepository: UrlDetectionRepository = UrlDetectionRepositoryImpl()
 
     val httpClient: OkHttpClient = DoloHttpClient.create()
+
+    private val scraperHttpClient = ScraperHttpClient.create()
+    private val htmlMetadataParser = HtmlMetadataParser()
+
+    val scraperRepository: ScraperRepository = ScraperRepositoryImpl(
+        urlDetectionRepository = urlDetectionRepository,
+        pageFetcher = SafeHttpFetcher(
+            transport = OkHttpScraperTransport(scraperHttpClient),
+        ),
+        scraperRegistry = PlatformScraperRegistry(htmlMetadataParser),
+    )
 }

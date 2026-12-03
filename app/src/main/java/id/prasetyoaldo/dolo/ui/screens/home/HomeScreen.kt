@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,17 +45,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import id.prasetyoaldo.dolo.BuildConfig
 import id.prasetyoaldo.dolo.R
 import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
 import id.prasetyoaldo.dolo.domain.model.NetworkStatus
 import id.prasetyoaldo.dolo.domain.model.ThemeMode
+import id.prasetyoaldo.dolo.domain.model.ScraperResult
+import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import id.prasetyoaldo.dolo.domain.model.UrlDetectionResult
+import id.prasetyoaldo.dolo.domain.model.UrlDetectionStatus
+import id.prasetyoaldo.dolo.domain.repository.ScraperRepository
 import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import id.prasetyoaldo.dolo.ui.components.DoloCard
 import id.prasetyoaldo.dolo.ui.components.DoloConnectivityStatus
 import id.prasetyoaldo.dolo.ui.components.DoloIconTile
 import id.prasetyoaldo.dolo.ui.components.DoloInfoRow
+import id.prasetyoaldo.dolo.ui.components.DoloScraperResultCard
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.components.DoloSectionHeader
 import id.prasetyoaldo.dolo.ui.components.DoloStatusTag
@@ -67,6 +74,7 @@ private const val MAX_INPUT_LENGTH = 2_048
 fun HomeScreen(
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
     urlDetectionRepository: UrlDetectionRepository,
+    scraperRepository: ScraperRepository,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -76,6 +84,10 @@ fun HomeScreen(
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
+    val scraperViewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.factory(scraperRepository),
+    )
+    val scraperState by scraperViewModel.uiState.collectAsState()
     var url by rememberSaveable { mutableStateOf("") }
     var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
 
@@ -84,6 +96,7 @@ fun HomeScreen(
         if (sharedText.isNullOrEmpty()) {
             return@LaunchedEffect
         }
+        scraperViewModel.reset()
         val detection = urlDetectionRepository.detect(sharedText)
         url = detection.detectedUrl?.normalizedUrl
             ?: detection.candidates.firstOrNull()?.normalizedUrl
@@ -116,6 +129,7 @@ fun HomeScreen(
                 onValueChange = {
                     url = it.take(MAX_INPUT_LENGTH)
                     result = null
+                    scraperViewModel.reset()
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -140,6 +154,7 @@ fun HomeScreen(
                             if (!pasted.isNullOrEmpty()) {
                                 url = pasted.take(MAX_INPUT_LENGTH)
                                 result = null
+                                scraperViewModel.reset()
                             }
                             focusManager.clearFocus()
                         },
@@ -160,6 +175,7 @@ fun HomeScreen(
                 keyboardActions = KeyboardActions(
                     onDone = {
                         focusManager.clearFocus()
+                        scraperViewModel.reset()
                         result = urlDetectionRepository.detect(url)
                     },
                 ),
@@ -174,6 +190,7 @@ fun HomeScreen(
                         onClick = {
                             url = ""
                             result = null
+                            scraperViewModel.reset()
                         },
                     ) {
                         Text(stringResource(R.string.home_clear))
@@ -185,6 +202,7 @@ fun HomeScreen(
             Button(
                 onClick = {
                     focusManager.clearFocus()
+                    scraperViewModel.reset()
                     result = urlDetectionRepository.detect(url)
                 },
                 enabled = url.isNotBlank(),
@@ -207,10 +225,52 @@ fun HomeScreen(
                 result = detection,
                 onSelectCandidate = { candidate ->
                     url = candidate.normalizedUrl
+                    scraperViewModel.reset()
                     result = urlDetectionRepository.detectCandidate(candidate.normalizedUrl)
                     focusManager.clearFocus()
                 },
             )
+
+            val detectedUrl = detection.detectedUrl
+            if (detectedUrl != null && detection.status.canRequestMetadata()) {
+                Spacer(modifier = Modifier.size(12.dp))
+                if (!scraperState.isLoading) {
+                    Button(
+                        onClick = {
+                            focusManager.clearFocus()
+                            scraperViewModel.scrape(
+                                url = detectedUrl.normalizedUrl,
+                                platform = detectedUrl.platform,
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("home-metadata-button"),
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_metadata_action),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.home_metadata_helper),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (scraperState.isLoading || scraperState.result != null) {
+                    Spacer(modifier = Modifier.size(12.dp))
+                    DoloScraperResultCard(
+                        state = scraperState,
+                        onCancel = scraperViewModel::cancel,
+                        onRetry = scraperViewModel::retry,
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.size(16.dp))
@@ -303,11 +363,24 @@ private fun FeatureRow(
     }
 }
 
+private fun UrlDetectionStatus.canRequestMetadata(): Boolean =
+    this == UrlDetectionStatus.RECOGNIZED ||
+        this == UrlDetectionStatus.VALID ||
+        this == UrlDetectionStatus.SHORT_LINK_RECOGNIZED
+
+private object PreviewScraperRepository : ScraperRepository {
+    override suspend fun scrape(url: String): ScraperResult =
+        ScraperResult.failure(ScraperStatus.INVALID_URL, requestUrl = url)
+}
+
 @Preview(name = "Beranda Terang", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun HomeScreenLightPreview() {
     DoloTheme(themeMode = ThemeMode.LIGHT) {
-        HomeScreen(urlDetectionRepository = UrlDetectionRepositoryImpl())
+        HomeScreen(
+            urlDetectionRepository = UrlDetectionRepositoryImpl(),
+            scraperRepository = PreviewScraperRepository,
+        )
     }
 }
 
@@ -315,6 +388,9 @@ private fun HomeScreenLightPreview() {
 @Composable
 private fun HomeScreenDarkPreview() {
     DoloTheme(themeMode = ThemeMode.DARK) {
-        HomeScreen(urlDetectionRepository = UrlDetectionRepositoryImpl())
+        HomeScreen(
+            urlDetectionRepository = UrlDetectionRepositoryImpl(),
+            scraperRepository = PreviewScraperRepository,
+        )
     }
 }

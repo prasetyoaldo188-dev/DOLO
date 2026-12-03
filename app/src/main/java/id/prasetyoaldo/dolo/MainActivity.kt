@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
                 settingsRepository = container.settingsRepository,
                 networkConnectivityRepository = container.networkConnectivityRepository,
                 urlDetectionRepository = container.urlDetectionRepository,
+                scraperRepository = container.scraperRepository,
                 sharedUrlText = sharedUrlText.value,
                 onSharedUrlConsumed = {
                     sharedUrlText.value = null

@@ -33,7 +33,7 @@ class UrlParser {
         if (!url.isHttps) {
             return UrlDetectionResult.status(UrlDetectionStatus.UNSUPPORTED_SCHEME)
         }
-        if (url.port != HTTPS_PORT) {
+        if (url.port != UrlSafety.HTTPS_PORT) {
             return UrlDetectionResult.status(UrlDetectionStatus.UNSAFE_URL)
         }
         if (url.username.isNotEmpty() || url.password.isNotEmpty()) {
@@ -41,7 +41,7 @@ class UrlParser {
         }
 
         val normalized = UrlNormalizer.normalize(url)
-        if (isUnsafeHost(normalized.host)) {
+        if (UrlSafety.isUnsafeHost(normalized.host)) {
             return UrlDetectionResult.status(UrlDetectionStatus.UNSAFE_URL)
         }
 
@@ -67,22 +67,7 @@ class UrlParser {
         )
     }
 
-    private fun isUnsafeHost(host: String): Boolean {
-        return host.isEmpty() ||
-            host.startsWith(".") ||
-            host.endsWith(".") ||
-            !host.contains('.') ||
-            host == "localhost" ||
-            host.endsWith(".localhost") ||
-            host.endsWith(".local") ||
-            host.startsWith("[") ||
-            ':' in host ||
-            ipv4Pattern.matches(host)
-    }
-
     private companion object {
-        const val HTTPS_PORT = 443
         val schemePattern = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
-        val ipv4Pattern = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
     }
 }

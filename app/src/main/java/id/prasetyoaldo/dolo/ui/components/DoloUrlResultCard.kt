@@ -22,10 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.prasetyoaldo.dolo.R
 import id.prasetyoaldo.dolo.domain.model.DetectedUrl
-import id.prasetyoaldo.dolo.domain.model.UrlContentKind
 import id.prasetyoaldo.dolo.domain.model.UrlDetectionResult
 import id.prasetyoaldo.dolo.domain.model.UrlDetectionStatus
-import id.prasetyoaldo.dolo.domain.model.UrlPlatform
 
 @Composable
 fun DoloUrlResultCard(
@@ -66,11 +64,11 @@ fun DoloUrlResultCard(
             Spacer(modifier = Modifier.size(12.dp))
             ResultDetail(
                 label = stringResource(R.string.url_result_platform),
-                value = stringResource(platformLabelRes(detectedUrl.platform)),
+                value = stringResource(urlPlatformLabelRes(detectedUrl.platform)),
             )
             ResultDetail(
                 label = stringResource(R.string.url_result_kind),
-                value = stringResource(contentKindLabelRes(detectedUrl.contentKind)),
+                value = stringResource(urlContentKindLabelRes(detectedUrl.contentKind)),
             )
             ResultDetail(
                 label = stringResource(R.string.url_result_host),
@@ -109,7 +107,7 @@ fun DoloUrlResultCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(platformLabelRes(candidate.platform)),
+                            text = stringResource(urlPlatformLabelRes(candidate.platform)),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -267,33 +265,5 @@ private fun statusTagRes(status: UrlDetectionStatus): Int {
         UrlDetectionStatus.INPUT_TOO_LONG,
         UrlDetectionStatus.NO_URL_FOUND,
         UrlDetectionStatus.INVALID_FORMAT -> R.string.url_tag_attention
-    }
-}
-
-@StringRes
-private fun platformLabelRes(platform: UrlPlatform?): Int {
-    return when (platform) {
-        UrlPlatform.TIKTOK -> R.string.url_platform_tiktok
-        UrlPlatform.INSTAGRAM -> R.string.url_platform_instagram
-        UrlPlatform.FACEBOOK -> R.string.url_platform_facebook
-        UrlPlatform.YOUTUBE -> R.string.url_platform_youtube
-        UrlPlatform.PINTEREST -> R.string.url_platform_pinterest
-        UrlPlatform.X -> R.string.url_platform_x
-        UrlPlatform.REDDIT -> R.string.url_platform_reddit
-        null -> R.string.url_platform_unknown
-    }
-}
-
-@StringRes
-private fun contentKindLabelRes(kind: UrlContentKind): Int {
-    return when (kind) {
-        UrlContentKind.VIDEO -> R.string.url_kind_video
-        UrlContentKind.SHORT_VIDEO -> R.string.url_kind_short_video
-        UrlContentKind.POST -> R.string.url_kind_post
-        UrlContentKind.PROFILE -> R.string.url_kind_profile
-        UrlContentKind.PIN -> R.string.url_kind_pin
-        UrlContentKind.SUBREDDIT_POST -> R.string.url_kind_subreddit_post
-        UrlContentKind.SHORT_LINK -> R.string.url_kind_short_link
-        UrlContentKind.UNKNOWN -> R.string.url_kind_unknown
     }
 }
