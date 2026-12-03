@@ -65,7 +65,7 @@ Status yang digunakan:
 - URL dengan kredensial ditolak.
 - Host harus termasuk katalog Phase 5.
 - DNS resolver memeriksa semua alamat hasil resolusi dan menolak alamat loopback, privat, link-local, multicast, reserved, IPv4-mapped, serta rentang khusus.
-- IPv6 hanya diterima dari ruang Global Unicast `2000::/3` dan harus lolos pemeriksaan prefix khusus.
+- IPv6 hanya diterima dari ruang Global Unicast `2000::/3`, harus cocok dengan alokasi IANA yang diizinkan, dan tidak termasuk deny exception.
 - Redirect tidak diikuti otomatis. Maksimal lima redirect, dan tujuan harus tetap berada di platform yang sama.
 - Tidak ada cookie, header otorisasi, token, atau browser spoofing.
 - Proxy dinonaktifkan untuk client scraper.
@@ -149,6 +149,135 @@ Content-Type yang didukung adalah `text/html` dan `application/xhtml+xml`, terma
 - Pemeriksaan Content-Type bergantung pada header server. Server yang salah memberi label HTML tetap tidak dapat diproses.
 - Batas 2 MiB dihitung dari byte body yang diterima parser setelah dekompresi, bukan hanya Content-Length.
 
+## Phase 6.2 — IPv6 Allocation & Reserved-Range Hardening
+
+Phase 6.2 mengganti pemeriksaan IPv6 dari "di dalam `2000::/3` dan tidak ada di blacklist" menjadi allowlist eksplisit berdasarkan alokasi IANA. Prinsip kebijakannya adalah **default deny — explicitly allocated only**.
+
+### Global Unicast space dan allocated prefixes
+
+`2000::/3` adalah ruang Global Unicast, bukan jaminan bahwa seluruh alamat di dalamnya sudah dialokasikan. Registry IANA mencatat blok berstatus `ALLOCATED` dan `RESERVED`. Blok yang tidak tercantum dalam tabel alokasi dicadangkan untuk alokasi mendatang.
+
+DOLO hanya menerima alamat yang berada di dalam salah satu prefix `ALLOCATED` yang diizinkan. Berada di `2000::/3` saja tidak cukup. Alamat pada celah alokasi dan seluruh blok `RESERVED` ditolak.
+
+### Prinsip default deny
+
+1. Panjang alamat harus tepat 16 byte.
+2. Alamat harus berada di `2000::/3`.
+3. Alamat harus cocok dengan prefix allowlist IANA.
+4. Alamat harus lolos deny exception.
+5. IPv4-mapped IPv6 selalu ditolak.
+6. Alamat di luar `2000::/3` ditolak.
+7. Alamat yang tidak cocok dengan allowlist ditolak, walaupun tidak ada di blacklist.
+
+### Prefix allowlist final
+
+Alokasi `2001`:
+
+- `2001:200::/23`
+- `2001:400::/23`
+- `2001:600::/23`
+- `2001:800::/22`
+- `2001:c00::/23`
+- `2001:e00::/23`
+- `2001:1200::/23`
+- `2001:1400::/22`
+- `2001:1800::/23`
+- `2001:1a00::/23`
+- `2001:1c00::/22`
+- `2001:2000::/19`
+- `2001:4000::/23`
+- `2001:4200::/23`
+- `2001:4400::/23`
+- `2001:4600::/23`
+- `2001:4800::/23`
+- `2001:4a00::/23`
+- `2001:4c00::/23`
+- `2001:5000::/20`
+- `2001:8000::/19`
+- `2001:a000::/20`
+- `2001:b000::/20`
+
+Alokasi lainnya:
+
+- `2003::/18`
+- `2400::/12`
+- `2410::/12`
+- `2600::/12`
+- `2610::/23`
+- `2620::/23`
+- `2630::/12`
+- `2800::/12`
+- `2a00::/12`
+- `2a10::/12`
+- `2c00::/12`
+
+`2001::/23` dan `2002::/16` tercatat sebagai `ALLOCATED` di registry, tetapi tetap ditolak oleh kebijakan DOLO karena termasuk special-purpose/transition space. Keduanya tidak dimasukkan ke allowlist.
+
+### Deny exception
+
+Deny exception berikut dipertahankan dan diperiksa sebelum allowlist:
+
+- `2001::/23`, termasuk Teredo, benchmarking, ORCHID, dan alokasi khusus lain di dalamnya.
+- `2001:db8::/32`.
+- `2002::/16`.
+- `3fff::/20`.
+- `2620:4f:8000::/48`.
+- `::ffff:0:0/96` untuk IPv4-mapped IPv6.
+
+Pemeriksaan loopback, unspecified, unique-local, link-local, multicast, Teredo, alamat invalid, dan alamat di luar Global Unicast tetap berlaku. Beberapa prefix di atas sudah berada di luar allowlist, tetapi tetap dipertahankan sebagai pertahanan berlapis.
+
+### Referensi IANA
+
+- [IANA IPv6 Global Unicast Address Space](https://www.iana.org/assignments/ipv6-unicast-address-assignments), last updated 2025-10-10.
+- [IANA IPv6 Special-Purpose Address Space](https://www.iana.org/assignments/iana-ipv6-special-registry), last updated 2025-10-09.
+- [IANA IPv6 Address Space](https://www.iana.org/assignments/ipv6-address-space), last updated 2025-10-23.
+- [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html) dan [RFC 9812](https://www.rfc-editor.org/rfc/rfc9812.html) sebagai referensi struktur dan kebijakan alamat.
+
+Registry tidak diambil saat runtime. DOLO tidak menghubungi IANA ketika melakukan scraping. Allowlist adalah snapshot statis yang harus ditinjau ketika registry berubah.
+
+### CIDR matcher
+
+- Pencocokan memakai byte dan operasi bit.
+- Tidak menggunakan `String.startsWith()` atau perbandingan teks heksadesimal.
+- Mendukung prefix non-byte-aligned seperti `/12`, `/18`, `/19`, `/20`, `/22`, dan `/23`.
+- Panjang alamat diperiksa sebelum operasi bit.
+- Struktur prefix bersifat immutable dan menyimpan salinan byte internal.
+- Prefix allowlist dan deny exception diperiksa oleh `Ipv6AllocationPolicy`, lalu dipanggil dari `IpSafety.isPublicIpv6()`.
+
+### Integrasi SafeDns
+
+Alur produksi tetap:
+
+```text
+hostname
+  -> katalog platform
+  -> DNS lookup
+  -> validasi seluruh alamat
+  -> tolak jika ada satu alamat tidak aman
+  -> koneksi hanya ke alamat yang lolos
+```
+
+`SafeDns.lookup()` memanggil `IpSafety.isPublic()` untuk setiap hasil resolusi. Jika satu alamat reserved, unallocated, atau tidak aman, seluruh resolusi ditolak. DNS rebinding protection tidak dilonggarkan.
+
+### Pengujian
+
+- Reserved range `2d00::/8` sampai `3fff:1000::1` ditolak.
+- Unallocated gap seperti `2003:4000::1`, `2500::1`, `2700::1`, `2b00::1`, `2d00::1`, dan `3000::1` ditolak.
+- Gap tambahan seperti `2001:1000::1`, `2001:c000::1`, `2001:6000::1`, `2420::1`, `2612::1`, `2620:200::1`, `2a20::1`, dan `2c10::1` ditolak.
+- Setiap prefix allowlist diuji dengan alamat awal prefix.
+- Batas awal dan akhir prefix `/23`, `/19`, `/18`, dan `/12` diuji.
+- Alamat tepat di luar batas prefix diuji dan ditolak.
+- Alamat pada special-purpose dan documentation tetap ditolak.
+- IPv4-mapped IPv6 tetap ditolak.
+- `SafeDns` diuji untuk alokasi IPv6 valid, reserved/unallocated IPv6, dan campuran alamat publik dengan alamat tidak aman.
+
+### Risiko dan batasan
+
+- Allowlist adalah snapshot registry. Perubahan alokasi IANA tidak otomatis terdeteksi.
+- Kebijakan sengaja konservatif dan dapat menolak alamat yang secara teknis routable tetapi berada di prefix yang tidak diizinkan.
+- Perubahan prefix harus dilakukan melalui review kode dan test, bukan melalui fetch runtime.
+- `2001::/23` dan `2002::/16` tetap ditolak walaupun berstatus `ALLOCATED` karena termasuk ruang khusus/transisi.
+
 ## Parsing metadata
 
 Urutan prioritas:
@@ -197,8 +326,8 @@ UI tidak menampilkan tombol unduhan palsu atau progres palsu.
 Unit test mencakup:
 
 - klasifikasi IP publik dan privat;
-- IPv6 Global Unicast, prefix khusus, dan IPv4-mapped;
-- SafeDns untuk host katalog, host asing, alamat privat, dan resolusi kosong;
+- IPv6 Global Unicast, alokasi IANA, reserved range, unallocated gap, batas prefix, prefix khusus, dan IPv4-mapped;
+- SafeDns untuk host katalog, host asing, alamat privat, resolusi kosong, alokasi IPv6 valid, serta reserved/unallocated IPv6;
 - redirect relatif, redirect lintas platform, batas redirect, tipe konten, dan status HTTP;
 - Content-Type sebelum body dibaca, batas body, chunked, gzip, dan cancellation;
 - pembacaan body bertahap dan batas ukuran pada transport OkHttp;

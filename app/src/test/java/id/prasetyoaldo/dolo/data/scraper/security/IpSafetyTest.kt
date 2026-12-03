@@ -48,6 +48,68 @@ class IpSafetyTest {
     }
 
     @Test
+    fun acceptsAllocatedIpv6Prefixes() {
+        listOf(
+            "2001:200::1",
+            "2001:400::1",
+            "2001:600::1",
+            "2001:800::1",
+            "2001:c00::1",
+            "2001:e00::1",
+            "2001:1200::1",
+            "2001:1400::1",
+            "2001:1800::1",
+            "2001:1a00::1",
+            "2001:1c00::1",
+            "2001:2000::1",
+            "2001:4000::1",
+            "2001:4200::1",
+            "2001:4400::1",
+            "2001:4600::1",
+            "2001:4800::1",
+            "2001:4a00::1",
+            "2001:4c00::1",
+            "2001:5000::1",
+            "2001:8000::1",
+            "2001:a000::1",
+            "2001:b000::1",
+            "2003::1",
+            "2400::1",
+            "2410::1",
+            "2600::1",
+            "2610::1",
+            "2620::1",
+            "2630::1",
+            "2800::1",
+            "2a00::1",
+            "2a10::1",
+            "2c00::1",
+        ).forEach { raw ->
+            assertTrue(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
+    fun acceptsAllocatedIpv6PrefixBoundaries() {
+        listOf(
+            "2001:200::1",
+            "2001:3ff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2001:2000::1",
+            "2001:3fff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2003::1",
+            "2003:3fff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2400::1",
+            "240f:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2a10::1",
+            "2a1f:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2c00::1",
+            "2c0f:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+        ).forEach { raw ->
+            assertTrue(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
     fun rejectsIpv6OutsideGlobalUnicast() {
         listOf(
             "::",
@@ -73,6 +135,80 @@ class IpSafetyTest {
             "2002::1",
             "3fff::1",
             "2620:4f:8000::1",
+        ).forEach { raw ->
+            assertFalse(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
+    fun rejectsReservedIpv6Ranges() {
+        listOf(
+            "2d00::1",
+            "2e00::1",
+            "2fff::1",
+            "3000::1",
+            "37ff::1",
+            "3800::1",
+            "3bff::1",
+            "3c00::1",
+            "3dff::1",
+            "3e00::1",
+            "3eff::1",
+            "3f00::1",
+            "3f7f::1",
+            "3f80::1",
+            "3fbf::1",
+            "3fc0::1",
+            "3fdf::1",
+            "3fe0::1",
+            "3fef::1",
+            "3ff0::1",
+            "3ff7::1",
+            "3ff8::1",
+            "3ffb::1",
+            "3ffc::1",
+            "3ffd::1",
+            "3ffe::1",
+            "3fff::1",
+            "3fff:1000::1",
+        ).forEach { raw ->
+            assertFalse(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
+    fun rejectsUnallocatedIpv6Gaps() {
+        listOf(
+            "2003:4000::1",
+            "2500::1",
+            "2700::1",
+            "2b00::1",
+            "2d00::1",
+            "3000::1",
+            "2001:1000::1",
+            "2001:c000::1",
+            "2001:6000::1",
+            "2420::1",
+            "2612::1",
+            "2620:200::1",
+            "2a20::1",
+            "2c10::1",
+        ).forEach { raw ->
+            assertFalse(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
+    fun rejectsAddressesOutsideAllocatedPrefixBoundaries() {
+        listOf(
+            "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2001:1000::1",
+            "2003:4000::1",
+            "2420::1",
+            "2610:200::1",
+            "2620:200::1",
+            "2a20::1",
+            "2c10::1",
         ).forEach { raw ->
             assertFalse(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
         }
