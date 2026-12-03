@@ -61,6 +61,26 @@ class DownloadedMediaTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun malformedContentUriIsRejected() {
+        media(contentUri = "not a uri")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun contentUriWithoutSchemeIsRejected() {
+        media(contentUri = "media/external/video/media/1")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nonContentSchemeIsRejected() {
+        media(contentUri = "https://example.com/video.mp4")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun contentUriWithoutAuthorityIsRejected() {
+        media(contentUri = "content:/media/external/video/media/1")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun negativeSizeIsRejected() {
         media(sizeBytes = -1L)
     }

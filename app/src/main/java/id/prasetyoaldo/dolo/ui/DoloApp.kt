@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import id.prasetyoaldo.dolo.domain.model.ThemeMode
+import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
 import id.prasetyoaldo.dolo.ui.components.DoloBottomBar
 import id.prasetyoaldo.dolo.ui.components.DoloTopBar
@@ -29,12 +30,16 @@ import id.prasetyoaldo.dolo.ui.theme.DoloTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun DoloApp(settingsRepository: SettingsRepository) {
+fun DoloApp(
+    settingsRepository: SettingsRepository,
+    networkConnectivityRepository: NetworkConnectivityRepository,
+) {
     var destinationName by rememberSaveable { mutableStateOf(DoloDestination.HOME.name) }
     val themeModeFlow = remember(settingsRepository) {
         settingsRepository.observeThemeMode()
     }
     val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
+    val networkStatus by networkConnectivityRepository.status.collectAsState()
     val destination = remember(destinationName) { DoloDestination.valueOf(destinationName) }
     val stateHolder = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
@@ -61,7 +66,7 @@ fun DoloApp(settingsRepository: SettingsRepository) {
             ) {
                 stateHolder.SaveableStateProvider(destination.name) {
                     when (destination) {
-                        DoloDestination.HOME -> HomeScreen()
+                        DoloDestination.HOME -> HomeScreen(networkStatus = networkStatus)
 
                         DoloDestination.DOWNLOADS -> DownloadsScreen(
                             onOpenHome = { destinationName = DoloDestination.HOME.name },

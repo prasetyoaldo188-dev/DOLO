@@ -34,6 +34,22 @@
     <string name="home_feature_soon">Segera</string>
     <string name="home_version">DOLO %1$s</string>
 
+    <string name="network_status_unknown">Memeriksa jaringan</string>
+    <string name="network_status_offline">Offline</string>
+    <string name="network_status_local_only">Jaringan lokal</string>
+    <string name="network_status_unverified">Internet belum terverifikasi</string>
+    <string name="network_status_captive_portal">Perlu login portal</string>
+    <string name="network_status_online">Online</string>
+    <string name="network_transport_wifi">Wi-Fi</string>
+    <string name="network_transport_cellular">Seluler</string>
+    <string name="network_transport_ethernet">Ethernet</string>
+    <string name="network_transport_vpn">VPN</string>
+    <string name="network_transport_bluetooth">Bluetooth</string>
+    <string name="network_transport_other">Lainnya</string>
+    <string name="network_transport_unknown">Tidak diketahui</string>
+    <string name="network_metered">Berbayar</string>
+    <string name="network_unmetered">Tidak berbayar</string>
+
     <string name="downloads_title">Unduhan</string>
     <string name="downloads_subtitle">Antrean dan riwayat unduhan akan tampil di sini.</string>
     <string name="downloads_filter_all">Semua</string>
@@ -71,7 +87,7 @@
     <string name="settings_title">Pengaturan</string>
     <string name="settings_subtitle">Atur tampilan dan pelajari cara DOLO bekerja.</string>
     <string name="settings_appearance_title">Tampilan</string>
-    <string name="settings_appearance_desc">Pilihan tema berlaku selama sesi aplikasi ini.</string>
+    <string name="settings_appearance_desc">Pilihan tema disimpan di perangkat dan bertahan setelah aplikasi ditutup.</string>
     <string name="settings_theme_system">Ikuti sistem</string>
     <string name="settings_theme_system_desc">Berganti otomatis mengikuti pengaturan perangkat.</string>
     <string name="settings_theme_light">Terang</string>
@@ -89,9 +105,9 @@
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Tautan dan file akan diproses di perangkat saat fitur terkait tersedia.\n\nPada versi ini belum ada tautan yang dianalisis atau file yang diunduh. Pilihan tema hanya disimpan selama sesi aplikasi.</string>
+    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Tautan dan file akan diproses di perangkat saat fitur terkait tersedia.\n\nPada versi ini belum ada tautan yang dianalisis atau file yang diunduh. Status konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Pilihan tema disimpan secara lokal di perangkat.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
-    <string name="settings_permissions_dialog_body">DOLO saat ini meminta akses internet dan status jaringan untuk kebutuhan fitur online pada fase berikutnya. Tidak ada izin penyimpanan luas. Izin tambahan akan diminta hanya saat fitur yang membutuhkannya tersedia.</string>
+    <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk indikator konektivitas serta fitur online pada fase berikutnya. Tidak ada izin penyimpanan luas. Izin tambahan akan diminta hanya saat fitur yang membutuhkannya tersedia.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
     <string name="settings_help_dialog_body">Fitur analisis tautan dan unduhan belum aktif pada versi 0.1.0. Kamu tetap dapat mengganti tema dan membaca informasi privasi di halaman ini.\n\nJika tombol analisis tidak aktif, itu memang disengaja sampai proses unduhan selesai dibangun.</string>
     <string name="settings_about_dialog_title">Tentang DOLO</string>

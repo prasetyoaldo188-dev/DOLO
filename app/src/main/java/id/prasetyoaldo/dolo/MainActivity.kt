@@ -10,10 +10,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val settingsRepository =
-            (application as DoloApplication).container.settingsRepository
+        val container = (application as DoloApplication).container
         setContent {
-            DoloApp(settingsRepository = settingsRepository)
+            DoloApp(
+                settingsRepository = container.settingsRepository,
+                networkConnectivityRepository = container.networkConnectivityRepository,
+            )
         }
     }
 }

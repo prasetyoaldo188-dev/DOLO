@@ -3,13 +3,18 @@ package id.prasetyoaldo.dolo.di
 import android.content.Context
 import id.prasetyoaldo.dolo.data.local.database.DoloDatabase
 import id.prasetyoaldo.dolo.data.local.preferences.ThemePreferencesDataSource
+import id.prasetyoaldo.dolo.data.network.connectivity.AndroidNetworkMonitor
+import id.prasetyoaldo.dolo.data.network.http.DoloHttpClient
 import id.prasetyoaldo.dolo.data.repository.DownloadHistoryRepositoryImpl
+import id.prasetyoaldo.dolo.data.repository.NetworkConnectivityRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.SettingsRepositoryImpl
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
+import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
 
 class AppContainer(context: Context) {
     private val applicationContext = context.applicationContext
@@ -18,9 +23,15 @@ class AppContainer(context: Context) {
     private val themePreferences = ThemePreferencesDataSource(
         ThemePreferencesDataSource.createDataStore(applicationContext, applicationScope),
     )
+    private val networkMonitor = AndroidNetworkMonitor(applicationContext)
 
     val downloadHistoryRepository: DownloadHistoryRepository =
         DownloadHistoryRepositoryImpl(database.downloadHistoryDao())
 
     val settingsRepository: SettingsRepository = SettingsRepositoryImpl(themePreferences)
+
+    val networkConnectivityRepository: NetworkConnectivityRepository =
+        NetworkConnectivityRepositoryImpl(networkMonitor, applicationScope)
+
+    val httpClient: OkHttpClient = DoloHttpClient.create()
 }

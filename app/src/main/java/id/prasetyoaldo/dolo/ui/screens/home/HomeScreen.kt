@@ -44,17 +44,22 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.prasetyoaldo.dolo.BuildConfig
 import id.prasetyoaldo.dolo.R
+import id.prasetyoaldo.dolo.domain.model.NetworkStatus
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
 import id.prasetyoaldo.dolo.ui.components.DoloCard
+import id.prasetyoaldo.dolo.ui.components.DoloConnectivityStatus
 import id.prasetyoaldo.dolo.ui.components.DoloIconTile
 import id.prasetyoaldo.dolo.ui.components.DoloInfoRow
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.components.DoloSectionHeader
 import id.prasetyoaldo.dolo.ui.components.DoloStatusTag
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
-import id.prasetyoaldo.dolo.domain.model.ThemeMode
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(
+    networkStatus: NetworkStatus = NetworkStatus.unknown(),
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val clipboard = remember(context) {
@@ -75,6 +80,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(modifier = Modifier.size(12.dp))
+        DoloConnectivityStatus(status = networkStatus)
         Spacer(modifier = Modifier.size(24.dp))
 
         DoloCard {

@@ -2,13 +2,14 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Fitur pengunduhan belum diimplementasikan.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Fitur pengunduhan belum diimplementasikan.
 
 ## Status pengembangan
 
 - Phase 1 — Foundation: selesai dan terverifikasi CI (unit test, lint, dan debug APK).
 - Phase 2 — UI/UX design system: selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
 - Phase 3 — Local storage system: implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
+- Phase 4 — Network & connectivity system: implemented. Beranda menampilkan status konektivitas, repository menyediakan `StateFlow`, dan OkHttp client menolak koneksi non-HTTPS.
 - Fitur analisis tautan, ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
 
 Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja dinonaktifkan dan dijelaskan sampai fitur pemrosesan benar-benar tersedia.
@@ -20,6 +21,7 @@ Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja d
 - Tidak ada private backend, VPS, Firebase, Supabase, atau database cloud.
 - Tidak ada sistem akun pengguna.
 - Internet hanya digunakan oleh fitur yang memang membutuhkannya.
+- Koneksi keluar hanya melalui HTTPS; cleartext dinonaktifkan.
 - Permission mengikuti prinsip least privilege.
 - Pengelolaan file pada fase berikutnya memprioritaskan MediaStore dan Storage Access Framework.
 
@@ -34,6 +36,8 @@ Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja d
 | Compose BOM | 2026.12.00 |
 | Database | Room 2.8.5 + KSP 2.3.12 |
 | Preferensi | Preferences DataStore 1.3.0 |
+| HTTP client | OkHttp 5.5.1 |
+| HTTP test | MockWebServer3 5.5.1 + OkHttp TLS |
 | compileSdk | 37.1 |
 | targetSdk | 37 |
 | minSdk | 26 (Android 8.0) |
@@ -59,7 +63,7 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
-1. **Beranda** — input tautan, tombol tempel, penjelasan status fitur, catatan privasi, dan ringkasan fitur yang sedang disiapkan.
+1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, penjelasan status fitur, catatan privasi, dan ringkasan fitur yang sedang disiapkan.
 2. **Unduhan** — filter Semua/Aktif/Selesai/Gagal dan empty state yang berubah sesuai filter.
 3. **File Saya** — filter Semua/Video/Audio/Gambar dan empty state sesuai jenis file.
 4. **Pengaturan** — pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
@@ -101,6 +105,8 @@ DOLO/
 │       │   │   ├── data/
 │       │   │   │   ├── local/database/
 │       │   │   │   ├── local/preferences/
+│       │   │   │   ├── network/connectivity/
+│       │   │   │   ├── network/http/
 │       │   │   │   └── repository/
 │       │   │   ├── di/AppContainer.kt
 │       │   │   ├── domain/
@@ -108,7 +114,9 @@ DOLO/
 │       │   │   │   └── repository/
 │       │   │   └── ui/
 │       │   │       ├── DoloApp.kt
-│       │   │       ├── components/DoloComponents.kt
+│       │   │       ├── components/
+│       │   │       │   ├── DoloComponents.kt
+│       │   │       │   └── DoloConnectivityStatus.kt
 │       │   │       ├── navigation/DoloDestination.kt
 │       │   │       ├── screens/
 │       │   │       │   ├── home/HomeScreen.kt
@@ -124,7 +132,8 @@ DOLO/
 │       │       ├── drawable/
 │       │       ├── mipmap-anydpi-v26/
 │       │       ├── values/
-│       │       └── values-night/
+│       │       ├── values-night/
+│       │       └── xml/network_security_config.xml
 │       ├── schemas/
 │       ├── test/java/id/prasetyoaldo/dolo/
 │       │   ├── AppIdentityTest.kt
@@ -135,7 +144,8 @@ DOLO/
 ├── docs/
 │   ├── PHASE-1-FOUNDATION.md
 │   ├── PHASE-2-UI-UX-DESIGN-SYSTEM.md
-│   └── PHASE-3-LOCAL-STORAGE.md
+│   ├── PHASE-3-LOCAL-STORAGE.md
+│   └── PHASE-4-NETWORK-CONNECTIVITY.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -185,7 +195,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test, termasuk test Room dan DataStore berbasis Robolectric.
+5. Menjalankan unit test, termasuk test Room, DataStore, network status, dan HTTP berbasis Robolectric/MockWebServer.
 6. Mengunggah schema Room sebagai artifact.
 7. Menjalankan lint.
 8. Membuat debug APK.
@@ -199,3 +209,4 @@ Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. S
 - [docs/PHASE-1-FOUNDATION.md](docs/PHASE-1-FOUNDATION.md)
 - [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md)
 - [docs/PHASE-3-LOCAL-STORAGE.md](docs/PHASE-3-LOCAL-STORAGE.md)
+- [docs/PHASE-4-NETWORK-CONNECTIVITY.md](docs/PHASE-4-NETWORK-CONNECTIVITY.md)
