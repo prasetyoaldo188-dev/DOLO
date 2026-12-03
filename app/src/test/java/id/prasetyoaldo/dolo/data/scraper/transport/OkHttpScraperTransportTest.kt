@@ -6,6 +6,7 @@ import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -185,6 +186,7 @@ class OkHttpScraperTransportTest {
         assertTrue(response.body.isEmpty())
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun cancelsCallWhenCoroutineIsCancelled() = runTest {
         val certificates = certificates()

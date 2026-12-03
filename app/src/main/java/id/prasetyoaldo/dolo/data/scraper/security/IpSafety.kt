@@ -63,7 +63,7 @@ object IpSafety {
             hasPrefix(bytes, 16, 0x20, 0x02) ||
             hasPrefix(bytes, 32, 0x20, 0x01, 0x0D, 0xB8) ||
             hasPrefix(bytes, 20, 0x3F, 0xFF, 0x00) ||
-            hasPrefix(bytes, 48, 0x26, 0x20, 0x4F, 0x80, 0x00, 0x00)
+            hasPrefix(bytes, 48, 0x26, 0x20, 0x00, 0x4F, 0x80, 0x00)
 
     private fun hasPrefix(bytes: ByteArray, prefixBits: Int, vararg prefix: Int): Boolean {
         val fullBytes = prefixBits / 8
