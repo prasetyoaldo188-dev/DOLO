@@ -62,8 +62,12 @@ class SafeHttpFetcher(
                 )
             }
 
-            val mediaType = HtmlContentTypeValidator.parse(response.contentType)
-            if (!HtmlContentTypeValidator.isSupported(mediaType)) {
+            val contentType = response.contentType
+            val mediaType = HtmlContentTypeValidator.parse(contentType)
+            if (contentType == null ||
+                mediaType == null ||
+                !HtmlContentTypeValidator.isSupported(mediaType)
+            ) {
                 throw ScraperException(
                     message = "Jenis konten tidak didukung.",
                     status = ScraperStatus.UNSUPPORTED_CONTENT_TYPE,
@@ -80,7 +84,7 @@ class SafeHttpFetcher(
                 requestedUrl = initialUrl,
                 finalUrl = currentUrl,
                 statusCode = response.statusCode,
-                contentType = response.contentType,
+                contentType = contentType,
                 body = body,
                 fetchedAtEpochMillis = currentTimeMillis(),
             )
