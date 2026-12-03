@@ -42,6 +42,11 @@ class MainActivityTest {
             .onNodeWithText("Tautan pendek dikenali")
             .performScrollTo()
             .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithTag("home-metadata-button")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import id.prasetyoaldo.dolo.domain.model.ThemeMode
 import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
+import id.prasetyoaldo.dolo.domain.repository.ScraperRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
 import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import id.prasetyoaldo.dolo.ui.components.DoloBottomBar
@@ -36,6 +37,7 @@ fun DoloApp(
     settingsRepository: SettingsRepository,
     networkConnectivityRepository: NetworkConnectivityRepository,
     urlDetectionRepository: UrlDetectionRepository,
+    scraperRepository: ScraperRepository,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
 ) {
@@ -80,6 +82,7 @@ fun DoloApp(
                         DoloDestination.HOME -> HomeScreen(
                             networkStatus = networkStatus,
                             urlDetectionRepository = urlDetectionRepository,
+                            scraperRepository = scraperRepository,
                             sharedUrlText = sharedUrlText,
                             onSharedUrlConsumed = onSharedUrlConsumed,
                         )

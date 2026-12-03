@@ -2,7 +2,7 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Fitur pengunduhan belum diimplementasikan.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Fitur pengunduhan belum diimplementasikan.
 
 ## Status pengembangan
 
@@ -11,9 +11,10 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 3 — Local storage system: implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
 - Phase 4 — Network & connectivity system: implemented. Beranda menampilkan status konektivitas, repository menyediakan `StateFlow`, dan OkHttp client menolak koneksi non-HTTPS.
 - Phase 5 — URL detection engine: implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
+- Phase 6 — Scraper engine: implemented. Setelah tautan valid, Beranda dapat mengambil metadata publik seperti judul, deskripsi, penulis, dan URL pratinjau melalui HTTPS. Hasil hanya berada di memori dan tidak disimpan.
 - Fitur ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
 
-Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, sedangkan tombol unduhan dan fitur pemrosesan media tetap belum tersedia.
+Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, dan tombol metadata aktif setelah tautan valid. Tombol unduhan serta fitur pemrosesan media tetap belum tersedia.
 
 ## Prinsip arsitektur
 
@@ -24,6 +25,8 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Internet hanya digunakan oleh fitur yang memang membutuhkannya.
 - Koneksi keluar hanya melalui HTTPS; cleartext dinonaktifkan.
 - Pemeriksaan tautan berjalan lokal tanpa request, DNS lookup, redirect resolution, atau penyimpanan URL.
+- Permintaan metadata hanya terjadi setelah pengguna memilihnya, hanya melalui HTTPS, dan hanya ke host platform yang didukung.
+- HTML mentah, URL lengkap, dan metadata tidak disimpan atau dicatat ke log.
 - Permission mengikuti prinsip least privilege.
 - Pengelolaan file pada fase berikutnya memprioritaskan MediaStore dan Storage Access Framework.
 
@@ -40,6 +43,7 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 | Preferensi | Preferences DataStore 1.3.0 |
 | HTTP client | OkHttp 5.5.1 |
 | HTTP test | MockWebServer3 5.5.1 + OkHttp TLS |
+| HTML parser | jsoup 1.24.1 |
 | compileSdk | 37.1 |
 | targetSdk | 37 |
 | minSdk | 26 (Android 8.0) |
@@ -65,7 +69,7 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
-1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, catatan privasi, dan ringkasan fitur berikutnya.
+1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, pengambilan metadata publik, catatan privasi, dan ringkasan fitur berikutnya.
 2. **Unduhan** — filter Semua/Aktif/Selesai/Gagal dan empty state yang berubah sesuai filter.
 3. **File Saya** — filter Semua/Video/Audio/Gambar dan empty state sesuai jenis file.
 4. **Pengaturan** — pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
@@ -78,6 +82,7 @@ Perilaku navigasi:
 - Pilihan tema berlaku langsung dan disimpan di Preferences DataStore, sehingga bertahan setelah aplikasi dibuka ulang.
 - Teks yang dibagikan melalui `ACTION_SEND` bertipe `text/plain` dibuka di Beranda, diperiksa sekali, lalu payload intent dibersihkan.
 - Beberapa tautan dalam satu teks ditampilkan sebagai pilihan; pengguna memilih satu tautan untuk diperiksa.
+- Setelah tautan valid, pengguna dapat mengambil metadata publik, membatalkan permintaan, dan mencoba ulang saat gagal. Metadata tidak disimpan setelah URL berubah.
 
 ## Design system
 
@@ -152,7 +157,8 @@ DOLO/
 │   ├── PHASE-2-UI-UX-DESIGN-SYSTEM.md
 │   ├── PHASE-3-LOCAL-STORAGE.md
 │   ├── PHASE-4-NETWORK-CONNECTIVITY.md
-│   └── PHASE-5-URL-DETECTION.md
+│   ├── PHASE-5-URL-DETECTION.md
+│   └── PHASE-6-SCRAPER-ENGINE.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -202,7 +208,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
+5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, scraper security, metadata parser, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
 6. Mengompilasi instrumented test tanpa menjalankannya di emulator.
 7. Mengunggah schema Room sebagai artifact.
 8. Menjalankan lint.
@@ -219,3 +225,4 @@ Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. S
 - [docs/PHASE-3-LOCAL-STORAGE.md](docs/PHASE-3-LOCAL-STORAGE.md)
 - [docs/PHASE-4-NETWORK-CONNECTIVITY.md](docs/PHASE-4-NETWORK-CONNECTIVITY.md)
 - [docs/PHASE-5-URL-DETECTION.md](docs/PHASE-5-URL-DETECTION.md)
+- [docs/PHASE-6-SCRAPER-ENGINE.md](docs/PHASE-6-SCRAPER-ENGINE.md)
