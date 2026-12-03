@@ -2,7 +2,7 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Fitur pengunduhan belum diimplementasikan.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Fitur pengunduhan belum diimplementasikan.
 
 ## Status pengembangan
 
@@ -13,6 +13,7 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 5 — URL detection engine: implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
 - Phase 6 — Scraper engine: implemented. Setelah tautan valid, Beranda dapat mengambil metadata publik seperti judul, deskripsi, penulis, dan URL pratinjau melalui HTTPS. Hasil hanya berada di memori dan tidak disimpan.
 - Phase 6.1 — Security hardening: implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
+- Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak.
 - Fitur ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, dan tombol metadata aktif setelah tautan valid. Tombol unduhan serta fitur pemrosesan media tetap belum tersedia.

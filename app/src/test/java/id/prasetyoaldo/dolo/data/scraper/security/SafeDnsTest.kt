@@ -39,6 +39,45 @@ class SafeDnsTest {
     }
 
     @Test
+    fun acceptsAllocatedIpv6Resolutions() {
+        val addresses = listOf(InetAddress.getByName("2606:4700:4700::1111"))
+        val dns = SafeDns(FakeDns(addresses))
+
+        assertEquals(addresses, dns.lookup("www.tiktok.com"))
+    }
+
+    @Test
+    fun rejectsReservedAndUnallocatedIpv6Resolutions() {
+        listOf(
+            "2001:db8::1",
+            "2001::1",
+            "2620:4f:8000::1",
+            "2d00::1",
+            "3000::1",
+            "3fff:1000::1",
+        ).forEach { raw ->
+            val dns = SafeDns(FakeDns(listOf(InetAddress.getByName(raw))))
+
+            assertThrows(raw, UnsafeDnsException::class.java) {
+                dns.lookup("www.tiktok.com")
+            }
+        }
+    }
+
+    @Test
+    fun rejectsMixedPublicAndUnsafeIpv6Resolutions() {
+        val addresses = listOf(
+            InetAddress.getByName("2606:4700:4700::1111"),
+            InetAddress.getByName("2d00::1"),
+        )
+        val dns = SafeDns(FakeDns(addresses))
+
+        assertThrows(UnsafeDnsException::class.java) {
+            dns.lookup("www.tiktok.com")
+        }
+    }
+
+    @Test
     fun preservesUnknownHostFailure() {
         val dns = SafeDns(FakeDns(listOf(InetAddress.getByName("8.8.8.8")), fail = true))
 
