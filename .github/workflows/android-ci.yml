@@ -43,6 +43,14 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      - name: Upload Room schema
+        uses: actions/upload-artifact@v7
+        with:
+          name: dolo-room-schema
+          path: app/schemas
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run lint
         run: ./gradlew --no-daemon lintDebug
 

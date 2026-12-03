@@ -24,7 +24,7 @@ import id.prasetyoaldo.dolo.ui.components.DoloFilterRow
 import id.prasetyoaldo.dolo.ui.components.DoloInfoRow
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
-import id.prasetyoaldo.dolo.ui.theme.ThemeMode
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
 
 private enum class FileFilter(@StringRes val labelRes: Int) {
     ALL(R.string.files_filter_all),

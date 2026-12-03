@@ -51,7 +51,7 @@ import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.components.DoloSectionHeader
 import id.prasetyoaldo.dolo.ui.components.DoloStatusTag
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
-import id.prasetyoaldo.dolo.ui.theme.ThemeMode
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {

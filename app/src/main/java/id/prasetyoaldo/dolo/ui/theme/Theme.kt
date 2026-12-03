@@ -12,6 +12,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
 
 private val LightColorScheme = lightColorScheme(
     primary = DoloTeal,

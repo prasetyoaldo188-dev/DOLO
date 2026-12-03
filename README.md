@@ -2,13 +2,14 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Fitur pengunduhan belum diimplementasikan pada tahap ini.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Fitur pengunduhan belum diimplementasikan.
 
 ## Status pengembangan
 
 - Phase 1 — Foundation: selesai dan terverifikasi CI (unit test, lint, dan debug APK).
-- Phase 2 — UI/UX design system: implemented. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
-- Fitur analisis tautan, ekstraksi media, unduhan, riwayat, dan pengelolaan file: belum aktif.
+- Phase 2 — UI/UX design system: selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
+- Phase 3 — Local storage system: implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
+- Fitur analisis tautan, ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
 
 Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja dinonaktifkan dan dijelaskan sampai fitur pemrosesan benar-benar tersedia.
 
@@ -31,11 +32,13 @@ Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja d
 | Gradle | 9.6.0 |
 | UI | Jetpack Compose + Material 3 |
 | Compose BOM | 2026.12.00 |
+| Database | Room 2.8.5 + KSP 2.3.12 |
+| Preferensi | Preferences DataStore 1.3.0 |
 | compileSdk | 37.1 |
 | targetSdk | 37 |
 | minSdk | 26 (Android 8.0) |
 | Java toolchain | JDK 17 |
-| Unit test | JUnit 4.13.2 |
+| Unit test | JUnit 4.13.2 + Robolectric 4.18.1 |
 | Instrumented test | AndroidX Test + Compose UI Test |
 | CI | GitHub Actions |
 
@@ -66,7 +69,7 @@ Perilaku navigasi:
 - Destinasi aktif ditandai dengan indikator, warna, dan label.
 - State layar disimpan selama perpindahan tab menggunakan `rememberSaveableStateHolder`.
 - Tombol kembali dari tab selain Beranda mengembalikan pengguna ke Beranda.
-- Pilihan tema berlaku langsung dan disimpan selama sesi aplikasi. Belum ada DataStore atau penyimpanan persisten.
+- Pilihan tema berlaku langsung dan disimpan di Preferences DataStore, sehingga bertahan setelah aplikasi dibuka ulang.
 
 ## Design system
 
@@ -93,7 +96,16 @@ DOLO/
 │       ├── main/
 │       │   ├── AndroidManifest.xml
 │       │   ├── java/id/prasetyoaldo/dolo/
+│       │   │   ├── DoloApplication.kt
 │       │   │   ├── MainActivity.kt
+│       │   │   ├── data/
+│       │   │   │   ├── local/database/
+│       │   │   │   ├── local/preferences/
+│       │   │   │   └── repository/
+│       │   │   ├── di/AppContainer.kt
+│       │   │   ├── domain/
+│       │   │   │   ├── model/
+│       │   │   │   └── repository/
 │       │   │   └── ui/
 │       │   │       ├── DoloApp.kt
 │       │   │       ├── components/DoloComponents.kt
@@ -107,20 +119,23 @@ DOLO/
 │       │   │           ├── Color.kt
 │       │   │           ├── Shape.kt
 │       │   │           ├── Theme.kt
-│       │   │           ├── ThemeMode.kt
 │       │   │           └── Type.kt
 │       │   └── res/
 │       │       ├── drawable/
 │       │       ├── mipmap-anydpi-v26/
 │       │       ├── values/
 │       │       └── values-night/
+│       ├── schemas/
 │       ├── test/java/id/prasetyoaldo/dolo/
 │       │   ├── AppIdentityTest.kt
+│       │   ├── data/
+│       │   ├── domain/
 │       │   └── ui/navigation/DoloDestinationTest.kt
 │       └── androidTest/java/id/prasetyoaldo/dolo/MainActivityTest.kt
 ├── docs/
 │   ├── PHASE-1-FOUNDATION.md
-│   └── PHASE-2-UI-UX-DESIGN-SYSTEM.md
+│   ├── PHASE-2-UI-UX-DESIGN-SYSTEM.md
+│   └── PHASE-3-LOCAL-STORAGE.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -170,11 +185,12 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test.
-6. Menjalankan lint.
-7. Membuat debug APK.
-8. Memverifikasi identitas APK.
-9. Mengunggah debug APK sebagai artifact.
+5. Menjalankan unit test, termasuk test Room dan DataStore berbasis Robolectric.
+6. Mengunggah schema Room sebagai artifact.
+7. Menjalankan lint.
+8. Membuat debug APK.
+9. Memverifikasi identitas APK.
+10. Mengunggah debug APK sebagai artifact.
 
 Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
@@ -182,3 +198,4 @@ Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. S
 
 - [docs/PHASE-1-FOUNDATION.md](docs/PHASE-1-FOUNDATION.md)
 - [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md)
+- [docs/PHASE-3-LOCAL-STORAGE.md](docs/PHASE-3-LOCAL-STORAGE.md)

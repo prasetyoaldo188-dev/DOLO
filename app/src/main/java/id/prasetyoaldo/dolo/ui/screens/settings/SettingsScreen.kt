@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -33,12 +34,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.prasetyoaldo.dolo.BuildConfig
 import id.prasetyoaldo.dolo.R
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
 import id.prasetyoaldo.dolo.ui.components.DoloActionRow
 import id.prasetyoaldo.dolo.ui.components.DoloCard
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.components.DoloSectionHeader
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
-import id.prasetyoaldo.dolo.ui.theme.ThemeMode
 
 private enum class SettingsDialog {
     PRIVACY,
@@ -183,6 +184,7 @@ private fun ThemeModeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("theme-mode-${mode.storageValue}")
             .selectable(
                 selected = selected,
                 onClick = onClick,

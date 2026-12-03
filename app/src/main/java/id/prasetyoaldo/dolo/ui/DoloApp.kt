@@ -7,13 +7,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
+import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
 import id.prasetyoaldo.dolo.ui.components.DoloBottomBar
 import id.prasetyoaldo.dolo.ui.components.DoloTopBar
 import id.prasetyoaldo.dolo.ui.navigation.DoloDestination
@@ -22,15 +26,18 @@ import id.prasetyoaldo.dolo.ui.screens.files.FilesScreen
 import id.prasetyoaldo.dolo.ui.screens.home.HomeScreen
 import id.prasetyoaldo.dolo.ui.screens.settings.SettingsScreen
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
-import id.prasetyoaldo.dolo.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
 
 @Composable
-fun DoloApp() {
+fun DoloApp(settingsRepository: SettingsRepository) {
     var destinationName by rememberSaveable { mutableStateOf(DoloDestination.HOME.name) }
-    var themeModeName by rememberSaveable { mutableStateOf(ThemeMode.SYSTEM.name) }
+    val themeModeFlow = remember(settingsRepository) {
+        settingsRepository.observeThemeMode()
+    }
+    val themeMode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
     val destination = remember(destinationName) { DoloDestination.valueOf(destinationName) }
-    val themeMode = remember(themeModeName) { ThemeMode.valueOf(themeModeName) }
     val stateHolder = rememberSaveableStateHolder()
+    val scope = rememberCoroutineScope()
 
     DoloTheme(themeMode = themeMode) {
         BackHandler(enabled = destination != DoloDestination.HOME) {
@@ -66,7 +73,11 @@ fun DoloApp() {
 
                         DoloDestination.SETTINGS -> SettingsScreen(
                             themeMode = themeMode,
-                            onThemeModeChange = { themeModeName = it.name },
+                            onThemeModeChange = { requestedMode ->
+                                scope.launch {
+                                    settingsRepository.setThemeMode(requestedMode)
+                                }
+                            },
                         )
                     }
                 }

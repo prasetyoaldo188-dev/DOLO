@@ -2,7 +2,9 @@ package id.prasetyoaldo.dolo
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,5 +36,22 @@ class MainActivityTest {
         composeTestRule
             .onNodeWithText("Atur tampilan dan pelajari cara DOLO bekerja.")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedThemePersistsAfterActivityRecreation() {
+        composeTestRule
+            .onNodeWithText("Pengaturan")
+            .performClick()
+        composeTestRule
+            .onNodeWithTag("theme-mode-dark")
+            .performClick()
+            .assertIsSelected()
+
+        composeTestRule.activityRule.scenario.recreate()
+
+        composeTestRule
+            .onNodeWithTag("theme-mode-dark")
+            .assertIsSelected()
     }
 }

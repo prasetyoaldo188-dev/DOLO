@@ -24,7 +24,7 @@ import id.prasetyoaldo.dolo.ui.components.DoloFilterRow
 import id.prasetyoaldo.dolo.ui.components.DoloInfoRow
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
-import id.prasetyoaldo.dolo.ui.theme.ThemeMode
+import id.prasetyoaldo.dolo.domain.model.ThemeMode
 
 private enum class DownloadFilter(@StringRes val labelRes: Int) {
     ALL(R.string.downloads_filter_all),
