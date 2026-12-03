@@ -71,7 +71,9 @@ class SafeHttpFetcher(
                 )
             val type = mediaType.type.lowercase(Locale.ROOT)
             val subtype = mediaType.subtype.lowercase(Locale.ROOT)
-            if (type != "text" || subtype !in ALLOWED_HTML_SUBTYPES) {
+            val isHtml = (type == "text" && subtype == "html") ||
+                (type == "application" && subtype == "xhtml+xml")
+            if (!isHtml) {
                 throw ScraperException(
                     message = "Jenis konten tidak didukung.",
                     status = ScraperStatus.UNSUPPORTED_CONTENT_TYPE,
@@ -109,6 +111,5 @@ class SafeHttpFetcher(
         const val MAX_BODY_BYTES = 2L * 1024L * 1024L
         val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
         val ACCESS_RESTRICTED_CODES = setOf(401, 403, 407, 429)
-        val ALLOWED_HTML_SUBTYPES = setOf("html", "xhtml+xml")
     }
 }
