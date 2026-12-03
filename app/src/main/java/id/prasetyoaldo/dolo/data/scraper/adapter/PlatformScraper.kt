@@ -8,13 +8,18 @@ import org.jsoup.nodes.Document
 
 interface PlatformScraper {
     fun scrape(html: String, baseUrl: HttpUrl): ScraperMetadata
+
+    fun scrape(document: Document, baseUrl: HttpUrl): ScraperMetadata =
+        scrape(document.outerHtml(), baseUrl)
 }
 
 abstract class BasePlatformScraper(
     protected val parser: HtmlMetadataParser,
 ) : PlatformScraper {
-    final override fun scrape(html: String, baseUrl: HttpUrl): ScraperMetadata {
-        val document = parser.parseDocument(html, baseUrl)
+    final override fun scrape(html: String, baseUrl: HttpUrl): ScraperMetadata =
+        scrape(parser.parseDocument(html, baseUrl), baseUrl)
+
+    final override fun scrape(document: Document, baseUrl: HttpUrl): ScraperMetadata {
         val metadata = parser.extract(document, baseUrl)
         return parser.sanitize(applyPlatform(document, baseUrl, metadata))
     }

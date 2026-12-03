@@ -2,7 +2,7 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Fitur pengunduhan belum diimplementasikan.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Phase 7 menambahkan ekstraksi referensi media publik dari HTML yang sama tanpa request tambahan. Fitur pengunduhan belum diimplementasikan.
 
 ## Status pengembangan
 
@@ -14,9 +14,10 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 6 — Scraper engine: implemented. Setelah tautan valid, Beranda dapat mengambil metadata publik seperti judul, deskripsi, penulis, dan URL pratinjau melalui HTTPS. Hasil hanya berada di memori dan tidak disimpan.
 - Phase 6.1 — Security hardening: implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
 - Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak.
-- Fitur ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
+- Phase 7 - Media extractor: implemented. Beranda menampilkan kandidat video, audio, dan gambar dari Open Graph, Twitter Card, HTML, JSON-LD, dan data publik platform. URL divalidasi tanpa koneksi, DRM hanya dideteksi, dan manifest tidak diambil.
+- Fitur unduhan dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
 
-Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, dan tombol metadata aktif setelah tautan valid. Tombol unduhan serta fitur pemrosesan media tetap belum tersedia.
+Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, dan tombol metadata aktif setelah tautan valid. Kandidat media tampil sebagai referensi yang belum diverifikasi jaringan. Tombol unduhan serta fitur pengunduhan tetap belum tersedia.
 
 ## Prinsip arsitektur
 
@@ -29,6 +30,8 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Pemeriksaan tautan berjalan lokal tanpa request, DNS lookup, redirect resolution, atau penyimpanan URL.
 - Permintaan metadata hanya terjadi setelah pengguna memilihnya, hanya melalui HTTPS, dan hanya ke host platform yang didukung.
 - HTML mentah, URL lengkap, dan metadata tidak disimpan atau dicatat ke log.
+- URL media divalidasi secara sintaksis tanpa DNS lookup, koneksi, redirect, atau unduhan.
+- DRM tidak pernah dilewati; HLS dan DASH hanya diidentifikasi sebagai manifest.
 - Permission mengikuti prinsip least privilege.
 - Pengelolaan file pada fase berikutnya memprioritaskan MediaStore dan Storage Access Framework.
 
@@ -116,9 +119,11 @@ DOLO/
 │       │   │   ├── data/
 │       │   │   │   ├── local/database/
 │       │   │   │   ├── local/preferences/
+│       │   │   │   ├── media/
 │       │   │   │   ├── network/connectivity/
 │       │   │   │   ├── network/http/
 │       │   │   │   ├── repository/
+│       │   │   │   ├── scraper/
 │       │   │   │   └── url/
 │       │   │   ├── di/AppContainer.kt
 │       │   │   ├── domain/
@@ -129,6 +134,8 @@ DOLO/
 │       │   │       ├── components/
 │       │   │       │   ├── DoloComponents.kt
 │       │   │       │   ├── DoloConnectivityStatus.kt
+│       │   │       │   ├── DoloMediaCandidatesSection.kt
+│       │   │       │   ├── DoloScraperResultCard.kt
 │       │   │       │   └── DoloUrlResultCard.kt
 │       │   │       ├── navigation/DoloDestination.kt
 │       │   │       ├── screens/
@@ -160,7 +167,8 @@ DOLO/
 │   ├── PHASE-3-LOCAL-STORAGE.md
 │   ├── PHASE-4-NETWORK-CONNECTIVITY.md
 │   ├── PHASE-5-URL-DETECTION.md
-│   └── PHASE-6-SCRAPER-ENGINE.md
+│   ├── PHASE-6-SCRAPER-ENGINE.md
+│   └── PHASE-7-MEDIA-EXTRACTOR.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -210,7 +218,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, scraper security, metadata parser, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
+5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, scraper security, metadata parser, media extractor, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
 6. Mengompilasi instrumented test tanpa menjalankannya di emulator.
 7. Mengunggah schema Room sebagai artifact.
 8. Menjalankan lint.

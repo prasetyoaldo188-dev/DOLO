@@ -20,7 +20,7 @@
     <string name="home_clear">Bersihkan tautan</string>
     <string name="home_input_helper">DOLO memeriksa tautan di perangkat tanpa membukanya.</string>
     <string name="home_analyze">Periksa tautan</string>
-    <string name="home_analyze_unavailable">Pemrosesan media belum tersedia pada versi ini.</string>
+    <string name="home_analyze_unavailable">Pemilihan format dan unduhan belum tersedia pada versi ini.</string>
     <string name="home_privacy_title">Tetap lokal</string>
     <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.</string>
     <string name="home_preparing_title">Setelah tautan dikenali</string>
@@ -40,7 +40,7 @@
     <string name="url_result_link">Tautan</string>
     <string name="url_multiple_choose">Pilih satu tautan untuk diperiksa:</string>
     <string name="url_multiple_select">Pilih</string>
-    <string name="url_download_unavailable">Pemrosesan media belum tersedia pada versi ini.</string>
+    <string name="url_download_unavailable">Pemilihan format dan unduhan belum tersedia pada versi ini.</string>
 
     <string name="url_platform_tiktok">TikTok</string>
     <string name="url_platform_instagram">Instagram</string>
@@ -153,6 +153,52 @@
     <string name="scraper_result_preview">Gambar pratinjau</string>
     <string name="scraper_result_empty_metadata">Halaman ini tidak memuat metadata publik yang bisa ditampilkan.</string>
     <string name="scraper_result_metadata_only">Hanya metadata. Unduhan media belum tersedia pada versi ini.</string>
+    <string name="scraper_result_media_available">Referensi media ditemukan. Unduhan media belum tersedia pada versi ini.</string>
+
+    <string name="media_section_title_found">Media ditemukan</string>
+    <string name="media_section_title_partial">Sebagian media ditemukan</string>
+    <string name="media_section_title_none">Media belum ditemukan</string>
+    <string name="media_section_title_drm">Media dilindungi DRM</string>
+    <string name="media_section_title_unsafe">Referensi media ditolak</string>
+    <string name="media_section_title_invalid">Referensi media tidak valid</string>
+    <string name="media_section_title_unsupported">Jenis media belum didukung</string>
+    <string name="media_section_title_platform">Platform belum didukung</string>
+    <string name="media_section_title_access">Media dibatasi</string>
+    <string name="media_section_title_source">Sumber media tidak tersedia</string>
+    <string name="media_section_title_parse">Media tidak terbaca</string>
+    <string name="media_section_title_cancelled">Pemeriksaan media dibatalkan</string>
+    <string name="media_section_body_found">Referensi video, audio, atau gambar publik berhasil dibaca dari halaman yang sama.</string>
+    <string name="media_section_body_partial">Hanya sebagian referensi media yang bisa ditampilkan.</string>
+    <string name="media_section_body_none">Halaman ini tidak memuat referensi media publik yang bisa ditampilkan.</string>
+    <string name="media_section_body_drm">DOLO mendeteksi perlindungan DRM. DOLO tidak melewati, membuka, atau menyalin perlindungan tersebut.</string>
+    <string name="media_section_body_unsafe">Semua referensi media ditolak oleh pemeriksaan keamanan tautan DOLO.</string>
+    <string name="media_section_body_invalid">Referensi media tidak lolos pemeriksaan format tautan.</string>
+    <string name="media_section_body_unsupported">Halaman memuat media, tetapi jenisnya belum bisa dipastikan.</string>
+    <string name="media_section_body_platform">DOLO belum memiliki pembaca media untuk platform ini.</string>
+    <string name="media_section_body_access">Halaman membatasi akses media publik.</string>
+    <string name="media_section_body_source">Metadata sumber tidak cukup untuk membaca media.</string>
+    <string name="media_section_body_parse">Halaman berhasil diambil, tetapi referensi medianya tidak dapat dibaca.</string>
+    <string name="media_section_body_cancelled">Pemeriksaan media tidak dilanjutkan.</string>
+    <string name="media_section_unverified">Referensi belum diverifikasi jaringan. Pemeriksaan tautan media dilakukan pada fase berikutnya.</string>
+    <string name="media_section_video">Video</string>
+    <string name="media_section_audio">Audio</string>
+    <string name="media_section_image">Gambar</string>
+    <string name="media_section_preview">Pratinjau</string>
+    <string name="media_section_manifest">Manifest</string>
+    <string name="media_section_unknown">Media</string>
+    <string name="media_section_drm_tag">DRM</string>
+    <string name="media_section_manifest_tag">Manifest</string>
+    <string name="media_section_preview_tag">Pratinjau</string>
+    <string name="media_section_more">Lainnya: %1$d</string>
+    <string name="media_format_unknown">Tidak diketahui</string>
+    <string name="media_source_open_graph">Open Graph</string>
+    <string name="media_source_twitter_card">Twitter Card</string>
+    <string name="media_source_html_video">Video HTML</string>
+    <string name="media_source_html_audio">Audio HTML</string>
+    <string name="media_source_json_ld">JSON-LD</string>
+    <string name="media_source_embedded_json">Data publik platform</string>
+    <string name="media_source_platform_metadata">Metadata platform</string>
+    <string name="media_source_generic_metadata">Metadata umum</string>
 
     <string name="network_status_unknown">Memeriksa jaringan</string>
     <string name="network_status_offline">Offline</string>
@@ -225,11 +271,11 @@
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Pemrosesan media dan unduhan belum aktif pada versi ini.</string>
+    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata dan referensi media tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Ekstraksi referensi media berjalan di memori; unduhan belum aktif pada versi ini.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
     <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk indikator konektivitas serta fitur online pada fase berikutnya. Tidak ada izin penyimpanan luas. Izin tambahan akan diminta hanya saat fitur yang membutuhkannya tersedia.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
-    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Pemrosesan media dan unduhan belum aktif pada versi 0.1.0.</string>
+    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan; unduhan belum aktif pada versi 0.1.0.</string>
     <string name="settings_about_dialog_title">Tentang DOLO</string>
     <string name="settings_about_dialog_body">DOLO — Social Downloader\nVersi %1$s\n\nAplikasi Android native dengan Jetpack Compose dan Material 3. Dibangun local-first tanpa akun dan tanpa backend privat.</string>
 </resources>

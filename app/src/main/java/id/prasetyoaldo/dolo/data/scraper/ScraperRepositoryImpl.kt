@@ -1,10 +1,23 @@
 package id.prasetyoaldo.dolo.data.scraper
 
+import id.prasetyoaldo.dolo.data.media.DrmDetector
+import id.prasetyoaldo.dolo.data.media.EmbeddedJsonMediaParser
+import id.prasetyoaldo.dolo.data.media.HtmlMediaMetadataParser
+import id.prasetyoaldo.dolo.data.media.MediaCandidateDeduplicator
+import id.prasetyoaldo.dolo.data.media.MediaCandidateFactory
+import id.prasetyoaldo.dolo.data.media.MediaExtractionEngine
+import id.prasetyoaldo.dolo.data.media.MediaFormatDetector
+import id.prasetyoaldo.dolo.data.media.MediaUrlValidator
+import id.prasetyoaldo.dolo.data.media.PlatformMediaExtractorRegistry
 import id.prasetyoaldo.dolo.data.scraper.adapter.PlatformScraperRegistry
 import id.prasetyoaldo.dolo.data.scraper.fetch.PageFetcher
+import id.prasetyoaldo.dolo.data.scraper.parser.HtmlMetadataParser
 import id.prasetyoaldo.dolo.data.scraper.security.UnsafeDnsException
 import id.prasetyoaldo.dolo.data.url.PlatformCatalog
 import id.prasetyoaldo.dolo.data.url.UrlSafety
+import id.prasetyoaldo.dolo.domain.model.MediaExtractionError
+import id.prasetyoaldo.dolo.domain.model.MediaExtractionResult
+import id.prasetyoaldo.dolo.domain.model.MediaExtractionStatus
 import id.prasetyoaldo.dolo.domain.model.ScraperResult
 import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import id.prasetyoaldo.dolo.domain.model.UrlDetectionStatus
@@ -21,6 +34,9 @@ class ScraperRepositoryImpl(
     private val urlDetectionRepository: UrlDetectionRepository,
     private val pageFetcher: PageFetcher,
     private val scraperRegistry: PlatformScraperRegistry,
+    private val htmlMetadataParser: HtmlMetadataParser = HtmlMetadataParser(),
+    private val mediaExtractionEngine: MediaExtractionEngine =
+        defaultMediaExtractionEngine(htmlMetadataParser),
 ) : ScraperRepository {
     override suspend fun scrape(url: String): ScraperResult {
         val detection = urlDetectionRepository.detectCandidate(url)
@@ -73,8 +89,9 @@ class ScraperRepositoryImpl(
 
         return try {
             val page = pageFetcher.fetch(initialUrl, platform)
+            val document = htmlMetadataParser.parseDocument(page.body, page.finalUrl)
             val metadata = try {
-                scraperRegistry.scraperFor(platform).scrape(page.body, page.finalUrl)
+                scraperRegistry.scraperFor(platform).scrape(document, page.finalUrl)
             } catch (exception: Exception) {
                 return failure(
                     status = ScraperStatus.PARSE_ERROR,
@@ -82,6 +99,21 @@ class ScraperRepositoryImpl(
                     platform = platform,
                     detected = detectedUrl.isShortLink,
                     httpStatus = page.statusCode,
+                )
+            }
+            val mediaExtraction = try {
+                mediaExtractionEngine.extract(
+                    document = document,
+                    baseUrl = page.finalUrl,
+                    platform = platform,
+                    sourceUrl = page.finalUrl.toString(),
+                )
+            } catch (exception: Exception) {
+                MediaExtractionResult.empty(
+                    status = MediaExtractionStatus.PARSE_ERROR,
+                    sourceUrl = page.finalUrl.toString(),
+                    platform = platform,
+                    error = MediaExtractionError.PARSE_ERROR,
                 )
             }
             ScraperResult(
@@ -96,6 +128,7 @@ class ScraperRepositoryImpl(
                 contentKind = PlatformCatalog.classify(platform, page.finalUrl),
                 isShortLink = detectedUrl.isShortLink,
                 metadata = metadata,
+                mediaExtraction = mediaExtraction,
                 httpStatus = page.statusCode,
                 fetchedAtEpochMillis = page.fetchedAtEpochMillis,
             )
@@ -152,4 +185,18 @@ class ScraperRepositoryImpl(
 
     private inline fun <reified T : Throwable> Throwable.hasCause(): Boolean =
         generateSequence(this as Throwable?) { it.cause }.any { it is T }
+}
+
+private fun defaultMediaExtractionEngine(parser: HtmlMetadataParser): MediaExtractionEngine {
+    val embeddedJsonParser = EmbeddedJsonMediaParser()
+    return MediaExtractionEngine(
+        genericParser = HtmlMediaMetadataParser(parser),
+        extractorRegistry = PlatformMediaExtractorRegistry(embeddedJsonParser),
+        candidateFactory = MediaCandidateFactory(
+            urlValidator = MediaUrlValidator(),
+            formatDetector = MediaFormatDetector(),
+        ),
+        deduplicator = MediaCandidateDeduplicator(),
+        drmDetector = DrmDetector(),
+    )
 }

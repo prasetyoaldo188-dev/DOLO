@@ -8,6 +8,7 @@ data class ScraperResult(
     val contentKind: UrlContentKind = UrlContentKind.UNKNOWN,
     val isShortLink: Boolean = false,
     val metadata: ScraperMetadata = ScraperMetadata(),
+    val mediaExtraction: MediaExtractionResult? = null,
     val httpStatus: Int? = null,
     val fetchedAtEpochMillis: Long? = null,
 ) {

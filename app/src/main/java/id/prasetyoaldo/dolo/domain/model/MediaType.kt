@@ -4,6 +4,7 @@ enum class MediaType(val storageValue: String) {
     VIDEO("video"),
     AUDIO("audio"),
     IMAGE("image"),
+    UNKNOWN("unknown"),
     OTHER("other"),
     ;
 

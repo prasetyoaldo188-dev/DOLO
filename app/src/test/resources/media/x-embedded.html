@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head><title>Video X</title></head>
+<body>
+<script type="application/json">
+{
+  "data": {
+    "tweet": {
+      "full_text": "Video X",
+      "extended_entities": {
+        "media": [
+          {
+            "type": "video",
+            "media_url_https": "https://cdn.example.com/x.jpg",
+            "original_info": {"width": 1200, "height": 675},
+            "video_info": {
+              "duration_millis": 30000,
+              "variants": [
+                {
+                  "url": "https://cdn.example.com/x.mp4",
+                  "content_type": "video/mp4",
+                  "bitrate": 832000
+                },
+                {
+                  "url": "https://cdn.example.com/x.m3u8",
+                  "content_type": "application/x-mpegURL"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+</script>
+</body>
+</html>

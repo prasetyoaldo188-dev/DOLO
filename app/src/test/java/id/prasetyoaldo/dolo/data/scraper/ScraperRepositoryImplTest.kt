@@ -6,6 +6,8 @@ import id.prasetyoaldo.dolo.data.scraper.fetch.PageFetcher
 import id.prasetyoaldo.dolo.data.scraper.parser.HtmlMetadataParser
 import id.prasetyoaldo.dolo.data.scraper.security.UnsafeDnsException
 import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
+import id.prasetyoaldo.dolo.domain.model.MediaExtractionStatus
+import id.prasetyoaldo.dolo.domain.model.MediaType
 import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import id.prasetyoaldo.dolo.domain.model.UrlContentKind
 import id.prasetyoaldo.dolo.domain.model.UrlPlatform
@@ -43,6 +45,37 @@ class ScraperRepositoryImplTest {
         assertEquals("Judul metadata", result.metadata.title)
         assertEquals("Deskripsi metadata", result.metadata.description)
         assertEquals(200, result.httpStatus)
+        assertEquals(MediaExtractionStatus.PARTIAL_SUCCESS, result.mediaExtraction?.status)
+        assertEquals(1, result.mediaExtraction?.imageCount)
+    }
+
+    @Test
+    fun extractsMediaFromTheSameFetchedPageWithoutASecondRequest() = runTest {
+        val body = """
+            <html><head>
+              <meta property="og:title" content="Judul media">
+              <meta property="og:video" content="https://cdn.example.com/video.mp4">
+              <meta property="og:video:type" content="video/mp4">
+              <meta property="og:image" content="https://cdn.example.com/thumb.jpg">
+            </head></html>
+        """.trimIndent()
+        val fetcher = FakePageFetcher(
+            page = page(
+                finalUrl = "https://www.tiktok.com/@dolo/video/1",
+                body = body,
+            ),
+        )
+
+        val result = repository(fetcher).scrape("https://www.tiktok.com/@dolo/video/1")
+        val media = requireNotNull(result.mediaExtraction)
+
+        assertEquals(1, fetcher.requestedUrls.size)
+        assertEquals(MediaExtractionStatus.SUCCESS, media.status)
+        assertEquals(1, media.videoCount)
+        assertEquals(1, media.imageCount)
+        assertEquals(MediaType.VIDEO, media.candidates.first { !it.isPreview }.mediaType)
+        assertEquals("https://cdn.example.com/video.mp4", media.candidates.first { !it.isPreview }.url)
+        assertEquals("https://www.tiktok.com/@dolo/video/1", media.sourceUrl)
     }
 
     @Test

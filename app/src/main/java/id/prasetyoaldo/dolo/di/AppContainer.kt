@@ -3,6 +3,15 @@ package id.prasetyoaldo.dolo.di
 import android.content.Context
 import id.prasetyoaldo.dolo.data.local.database.DoloDatabase
 import id.prasetyoaldo.dolo.data.local.preferences.ThemePreferencesDataSource
+import id.prasetyoaldo.dolo.data.media.DrmDetector
+import id.prasetyoaldo.dolo.data.media.EmbeddedJsonMediaParser
+import id.prasetyoaldo.dolo.data.media.HtmlMediaMetadataParser
+import id.prasetyoaldo.dolo.data.media.MediaCandidateDeduplicator
+import id.prasetyoaldo.dolo.data.media.MediaCandidateFactory
+import id.prasetyoaldo.dolo.data.media.MediaExtractionEngine
+import id.prasetyoaldo.dolo.data.media.MediaFormatDetector
+import id.prasetyoaldo.dolo.data.media.MediaUrlValidator
+import id.prasetyoaldo.dolo.data.media.PlatformMediaExtractorRegistry
 import id.prasetyoaldo.dolo.data.network.connectivity.AndroidNetworkMonitor
 import id.prasetyoaldo.dolo.data.network.http.DoloHttpClient
 import id.prasetyoaldo.dolo.data.repository.DownloadHistoryRepositoryImpl
@@ -48,6 +57,16 @@ class AppContainer(context: Context) {
 
     private val scraperHttpClient = ScraperHttpClient.create()
     private val htmlMetadataParser = HtmlMetadataParser()
+    private val mediaExtractionEngine = MediaExtractionEngine(
+        genericParser = HtmlMediaMetadataParser(htmlMetadataParser),
+        extractorRegistry = PlatformMediaExtractorRegistry(EmbeddedJsonMediaParser()),
+        candidateFactory = MediaCandidateFactory(
+            urlValidator = MediaUrlValidator(),
+            formatDetector = MediaFormatDetector(),
+        ),
+        deduplicator = MediaCandidateDeduplicator(),
+        drmDetector = DrmDetector(),
+    )
 
     val scraperRepository: ScraperRepository = ScraperRepositoryImpl(
         urlDetectionRepository = urlDetectionRepository,
@@ -55,5 +74,7 @@ class AppContainer(context: Context) {
             transport = OkHttpScraperTransport(scraperHttpClient),
         ),
         scraperRegistry = PlatformScraperRegistry(htmlMetadataParser),
+        htmlMetadataParser = htmlMetadataParser,
+        mediaExtractionEngine = mediaExtractionEngine,
     )
 }

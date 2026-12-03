@@ -159,9 +159,21 @@ private fun ScraperResultCard(
                 )
             }
             MetadataRows(metadata = metadata)
+            result.mediaExtraction?.let { media ->
+                Spacer(modifier = Modifier.size(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.size(10.dp))
+                DoloMediaCandidatesSection(result = media)
+            }
             Spacer(modifier = Modifier.size(10.dp))
             Text(
-                text = stringResource(R.string.scraper_result_metadata_only),
+                text = stringResource(
+                    if ((result.mediaExtraction?.candidateCount ?: 0) > 0) {
+                        R.string.scraper_result_media_available
+                    } else {
+                        R.string.scraper_result_metadata_only
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -95,10 +95,10 @@ class HtmlMetadataParser {
                 .any { it.equals("canonical", ignoreCase = true) }
         }?.attr("href")?.takeIf { it.isNotBlank() }
 
-    private fun readJsonLd(document: Document, baseUrl: HttpUrl): JsonLdFields {
+    fun readJsonLdRoots(document: Document): List<JSONObject> {
         var remainingCharacters = MAX_JSON_LD_CHARACTERS
         var scriptCount = 0
-        val candidates = mutableListOf<JSONObject>()
+        val roots = mutableListOf<JSONObject>()
 
         for (script in document.select("script")) {
             if (scriptCount >= MAX_JSON_LD_SCRIPTS || remainingCharacters <= 0) break
@@ -115,9 +115,28 @@ class HtmlMetadataParser {
             val parsed = try {
                 JSONObject(data)
             } catch (exception: Exception) {
-                continue
+                try {
+                    JSONArray(data)
+                } catch (exception: Exception) {
+                    continue
+                }
             }
-            collectJsonLdObjects(parsed, candidates, depth = 0)
+            when (parsed) {
+                is JSONObject -> roots += parsed
+                is JSONArray -> {
+                    for (index in 0 until parsed.length()) {
+                        (parsed.opt(index) as? JSONObject)?.let(roots::add)
+                    }
+                }
+            }
+        }
+        return roots
+    }
+
+    private fun readJsonLd(document: Document, baseUrl: HttpUrl): JsonLdFields {
+        val candidates = mutableListOf<JSONObject>()
+        for (root in readJsonLdRoots(document)) {
+            collectJsonLdObjects(root, candidates, depth = 0)
         }
 
         for (candidate in candidates) {

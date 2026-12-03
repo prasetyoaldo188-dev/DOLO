@@ -10,6 +10,7 @@ class MediaTypeTest {
         assertEquals("video", MediaType.VIDEO.storageValue)
         assertEquals("audio", MediaType.AUDIO.storageValue)
         assertEquals("image", MediaType.IMAGE.storageValue)
+        assertEquals("unknown", MediaType.UNKNOWN.storageValue)
         assertEquals("other", MediaType.OTHER.storageValue)
     }
 
