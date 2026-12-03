@@ -1,0 +1,299 @@
+package id.prasetyoaldo.dolo.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import id.prasetyoaldo.dolo.R
+import id.prasetyoaldo.dolo.domain.model.DetectedUrl
+import id.prasetyoaldo.dolo.domain.model.UrlContentKind
+import id.prasetyoaldo.dolo.domain.model.UrlDetectionResult
+import id.prasetyoaldo.dolo.domain.model.UrlDetectionStatus
+import id.prasetyoaldo.dolo.domain.model.UrlPlatform
+
+@Composable
+fun DoloUrlResultCard(
+    result: UrlDetectionResult,
+    onSelectCandidate: (DetectedUrl) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val copy = detectionCopy(result.status)
+
+    DoloCard(modifier = modifier) {
+        Row(verticalAlignment = Alignment.Top) {
+            DoloIconTile(iconRes = copy.iconRes)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(copy.titleRes),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    DoloStatusTag(text = stringResource(statusTagRes(result.status)))
+                }
+                Spacer(modifier = Modifier.size(4.dp))
+                Text(
+                    text = stringResource(copy.bodyRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        result.detectedUrl?.let { detectedUrl ->
+            Spacer(modifier = Modifier.size(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.size(12.dp))
+            ResultDetail(
+                label = stringResource(R.string.url_result_platform),
+                value = stringResource(platformLabelRes(detectedUrl.platform)),
+            )
+            ResultDetail(
+                label = stringResource(R.string.url_result_kind),
+                value = stringResource(contentKindLabelRes(detectedUrl.contentKind)),
+            )
+            ResultDetail(
+                label = stringResource(R.string.url_result_host),
+                value = detectedUrl.host,
+            )
+            Text(
+                text = stringResource(R.string.url_result_link),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.size(2.dp))
+            Text(
+                text = detectedUrl.normalizedUrl,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (result.status == UrlDetectionStatus.MULTIPLE_URLS && result.candidates.isNotEmpty()) {
+            Spacer(modifier = Modifier.size(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.size(12.dp))
+            Text(
+                text = stringResource(R.string.url_multiple_choose),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            result.candidates.forEach { candidate ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(platformLabelRes(candidate.platform)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = candidate.normalizedUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(onClick = { onSelectCandidate(candidate) }) {
+                        Text(stringResource(R.string.url_multiple_select))
+                    }
+                }
+            }
+        }
+
+        if (result.status.isRecognizedStatus()) {
+            Spacer(modifier = Modifier.size(12.dp))
+            Text(
+                text = stringResource(R.string.url_download_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultDetail(
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.width(88.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+private fun UrlDetectionStatus.isRecognizedStatus(): Boolean {
+    return this == UrlDetectionStatus.VALID ||
+        this == UrlDetectionStatus.RECOGNIZED ||
+        this == UrlDetectionStatus.SHORT_LINK_RECOGNIZED
+}
+
+private data class DetectionCopy(
+    @StringRes val titleRes: Int,
+    @StringRes val bodyRes: Int,
+    @DrawableRes val iconRes: Int,
+)
+
+private fun detectionCopy(status: UrlDetectionStatus): DetectionCopy {
+    return when (status) {
+        UrlDetectionStatus.EMPTY -> DetectionCopy(
+            titleRes = R.string.url_status_empty_title,
+            bodyRes = R.string.url_status_empty_body,
+            iconRes = R.drawable.ic_link,
+        )
+
+        UrlDetectionStatus.INPUT_TOO_LONG -> DetectionCopy(
+            titleRes = R.string.url_status_too_long_title,
+            bodyRes = R.string.url_status_too_long_body,
+            iconRes = R.drawable.ic_info,
+        )
+
+        UrlDetectionStatus.NO_URL_FOUND -> DetectionCopy(
+            titleRes = R.string.url_status_no_url_title,
+            bodyRes = R.string.url_status_no_url_body,
+            iconRes = R.drawable.ic_info,
+        )
+
+        UrlDetectionStatus.MULTIPLE_URLS -> DetectionCopy(
+            titleRes = R.string.url_status_multiple_title,
+            bodyRes = R.string.url_status_multiple_body,
+            iconRes = R.drawable.ic_link,
+        )
+
+        UrlDetectionStatus.VALID -> DetectionCopy(
+            titleRes = R.string.url_status_valid_title,
+            bodyRes = R.string.url_status_valid_body,
+            iconRes = R.drawable.ic_check,
+        )
+
+        UrlDetectionStatus.RECOGNIZED -> DetectionCopy(
+            titleRes = R.string.url_status_recognized_title,
+            bodyRes = R.string.url_status_recognized_body,
+            iconRes = R.drawable.ic_check,
+        )
+
+        UrlDetectionStatus.SHORT_LINK_RECOGNIZED -> DetectionCopy(
+            titleRes = R.string.url_status_short_title,
+            bodyRes = R.string.url_status_short_body,
+            iconRes = R.drawable.ic_link,
+        )
+
+        UrlDetectionStatus.UNSUPPORTED_DOMAIN -> DetectionCopy(
+            titleRes = R.string.url_status_domain_title,
+            bodyRes = R.string.url_status_domain_body,
+            iconRes = R.drawable.ic_info,
+        )
+
+        UrlDetectionStatus.UNSUPPORTED_SCHEME -> DetectionCopy(
+            titleRes = R.string.url_status_scheme_title,
+            bodyRes = R.string.url_status_scheme_body,
+            iconRes = R.drawable.ic_shield,
+        )
+
+        UrlDetectionStatus.INVALID_FORMAT -> DetectionCopy(
+            titleRes = R.string.url_status_invalid_title,
+            bodyRes = R.string.url_status_invalid_body,
+            iconRes = R.drawable.ic_info,
+        )
+
+        UrlDetectionStatus.UNSAFE_URL -> DetectionCopy(
+            titleRes = R.string.url_status_unsafe_title,
+            bodyRes = R.string.url_status_unsafe_body,
+            iconRes = R.drawable.ic_shield,
+        )
+    }
+}
+
+@StringRes
+private fun statusTagRes(status: UrlDetectionStatus): Int {
+    return when (status) {
+        UrlDetectionStatus.RECOGNIZED,
+        UrlDetectionStatus.SHORT_LINK_RECOGNIZED -> R.string.url_tag_recognized
+
+        UrlDetectionStatus.VALID -> R.string.url_tag_valid
+
+        UrlDetectionStatus.MULTIPLE_URLS -> R.string.url_tag_multiple
+
+        UrlDetectionStatus.UNSUPPORTED_DOMAIN,
+        UrlDetectionStatus.UNSUPPORTED_SCHEME -> R.string.url_tag_unsupported
+
+        UrlDetectionStatus.UNSAFE_URL -> R.string.url_tag_unsafe
+
+        UrlDetectionStatus.EMPTY,
+        UrlDetectionStatus.INPUT_TOO_LONG,
+        UrlDetectionStatus.NO_URL_FOUND,
+        UrlDetectionStatus.INVALID_FORMAT -> R.string.url_tag_attention
+    }
+}
+
+@StringRes
+private fun platformLabelRes(platform: UrlPlatform?): Int {
+    return when (platform) {
+        UrlPlatform.TIKTOK -> R.string.url_platform_tiktok
+        UrlPlatform.INSTAGRAM -> R.string.url_platform_instagram
+        UrlPlatform.FACEBOOK -> R.string.url_platform_facebook
+        UrlPlatform.YOUTUBE -> R.string.url_platform_youtube
+        UrlPlatform.PINTEREST -> R.string.url_platform_pinterest
+        UrlPlatform.X -> R.string.url_platform_x
+        UrlPlatform.REDDIT -> R.string.url_platform_reddit
+        null -> R.string.url_platform_unknown
+    }
+}
+
+@StringRes
+private fun contentKindLabelRes(kind: UrlContentKind): Int {
+    return when (kind) {
+        UrlContentKind.VIDEO -> R.string.url_kind_video
+        UrlContentKind.SHORT_VIDEO -> R.string.url_kind_short_video
+        UrlContentKind.POST -> R.string.url_kind_post
+        UrlContentKind.PROFILE -> R.string.url_kind_profile
+        UrlContentKind.PIN -> R.string.url_kind_pin
+        UrlContentKind.SUBREDDIT_POST -> R.string.url_kind_subreddit_post
+        UrlContentKind.SHORT_LINK -> R.string.url_kind_short_link
+        UrlContentKind.UNKNOWN -> R.string.url_kind_unknown
+    }
+}

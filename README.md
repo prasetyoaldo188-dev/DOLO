@@ -2,7 +2,7 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Fitur pengunduhan belum diimplementasikan.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Fitur pengunduhan belum diimplementasikan.
 
 ## Status pengembangan
 
@@ -10,9 +10,10 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 2 — UI/UX design system: selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
 - Phase 3 — Local storage system: implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
 - Phase 4 — Network & connectivity system: implemented. Beranda menampilkan status konektivitas, repository menyediakan `StateFlow`, dan OkHttp client menolak koneksi non-HTTPS.
-- Fitur analisis tautan, ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
+- Phase 5 — URL detection engine: implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
+- Fitur ekstraksi media, unduhan, dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
 
-Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja dinonaktifkan dan dijelaskan sampai fitur pemrosesan benar-benar tersedia.
+Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, sedangkan tombol unduhan dan fitur pemrosesan media tetap belum tersedia.
 
 ## Prinsip arsitektur
 
@@ -22,6 +23,7 @@ Antarmuka Phase 2 tidak menampilkan data palsu. Tombol analisis tautan sengaja d
 - Tidak ada sistem akun pengguna.
 - Internet hanya digunakan oleh fitur yang memang membutuhkannya.
 - Koneksi keluar hanya melalui HTTPS; cleartext dinonaktifkan.
+- Pemeriksaan tautan berjalan lokal tanpa request, DNS lookup, redirect resolution, atau penyimpanan URL.
 - Permission mengikuti prinsip least privilege.
 - Pengelolaan file pada fase berikutnya memprioritaskan MediaStore dan Storage Access Framework.
 
@@ -63,7 +65,7 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
-1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, penjelasan status fitur, catatan privasi, dan ringkasan fitur yang sedang disiapkan.
+1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, catatan privasi, dan ringkasan fitur berikutnya.
 2. **Unduhan** — filter Semua/Aktif/Selesai/Gagal dan empty state yang berubah sesuai filter.
 3. **File Saya** — filter Semua/Video/Audio/Gambar dan empty state sesuai jenis file.
 4. **Pengaturan** — pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
@@ -74,6 +76,8 @@ Perilaku navigasi:
 - State layar disimpan selama perpindahan tab menggunakan `rememberSaveableStateHolder`.
 - Tombol kembali dari tab selain Beranda mengembalikan pengguna ke Beranda.
 - Pilihan tema berlaku langsung dan disimpan di Preferences DataStore, sehingga bertahan setelah aplikasi dibuka ulang.
+- Teks yang dibagikan melalui `ACTION_SEND` bertipe `text/plain` dibuka di Beranda, diperiksa sekali, lalu payload intent dibersihkan.
+- Beberapa tautan dalam satu teks ditampilkan sebagai pilihan; pengguna memilih satu tautan untuk diperiksa.
 
 ## Design system
 
@@ -107,7 +111,8 @@ DOLO/
 │       │   │   │   ├── local/preferences/
 │       │   │   │   ├── network/connectivity/
 │       │   │   │   ├── network/http/
-│       │   │   │   └── repository/
+│       │   │   │   ├── repository/
+│       │   │   │   └── url/
 │       │   │   ├── di/AppContainer.kt
 │       │   │   ├── domain/
 │       │   │   │   ├── model/
@@ -116,7 +121,8 @@ DOLO/
 │       │   │       ├── DoloApp.kt
 │       │   │       ├── components/
 │       │   │       │   ├── DoloComponents.kt
-│       │   │       │   └── DoloConnectivityStatus.kt
+│       │   │       │   ├── DoloConnectivityStatus.kt
+│       │   │       │   └── DoloUrlResultCard.kt
 │       │   │       ├── navigation/DoloDestination.kt
 │       │   │       ├── screens/
 │       │   │       │   ├── home/HomeScreen.kt
@@ -145,7 +151,8 @@ DOLO/
 │   ├── PHASE-1-FOUNDATION.md
 │   ├── PHASE-2-UI-UX-DESIGN-SYSTEM.md
 │   ├── PHASE-3-LOCAL-STORAGE.md
-│   └── PHASE-4-NETWORK-CONNECTIVITY.md
+│   ├── PHASE-4-NETWORK-CONNECTIVITY.md
+│   └── PHASE-5-URL-DETECTION.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -195,12 +202,13 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test, termasuk test Room, DataStore, network status, dan HTTP berbasis Robolectric/MockWebServer.
-6. Mengunggah schema Room sebagai artifact.
-7. Menjalankan lint.
-8. Membuat debug APK.
-9. Memverifikasi identitas APK.
-10. Mengunggah debug APK sebagai artifact.
+5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
+6. Mengompilasi instrumented test tanpa menjalankannya di emulator.
+7. Mengunggah schema Room sebagai artifact.
+8. Menjalankan lint.
+9. Membuat debug APK.
+10. Memverifikasi identitas APK.
+11. Mengunggah debug APK sebagai artifact.
 
 Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
@@ -210,3 +218,4 @@ Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. S
 - [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md)
 - [docs/PHASE-3-LOCAL-STORAGE.md](docs/PHASE-3-LOCAL-STORAGE.md)
 - [docs/PHASE-4-NETWORK-CONNECTIVITY.md](docs/PHASE-4-NETWORK-CONNECTIVITY.md)
+- [docs/PHASE-5-URL-DETECTION.md](docs/PHASE-5-URL-DETECTION.md)

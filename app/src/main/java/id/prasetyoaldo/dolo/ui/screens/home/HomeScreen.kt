@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -44,8 +46,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.prasetyoaldo.dolo.BuildConfig
 import id.prasetyoaldo.dolo.R
+import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
 import id.prasetyoaldo.dolo.domain.model.NetworkStatus
 import id.prasetyoaldo.dolo.domain.model.ThemeMode
+import id.prasetyoaldo.dolo.domain.model.UrlDetectionResult
+import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import id.prasetyoaldo.dolo.ui.components.DoloCard
 import id.prasetyoaldo.dolo.ui.components.DoloConnectivityStatus
 import id.prasetyoaldo.dolo.ui.components.DoloIconTile
@@ -53,11 +58,17 @@ import id.prasetyoaldo.dolo.ui.components.DoloInfoRow
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.components.DoloSectionHeader
 import id.prasetyoaldo.dolo.ui.components.DoloStatusTag
+import id.prasetyoaldo.dolo.ui.components.DoloUrlResultCard
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
+
+private const val MAX_INPUT_LENGTH = 2_048
 
 @Composable
 fun HomeScreen(
     networkStatus: NetworkStatus = NetworkStatus.unknown(),
+    urlDetectionRepository: UrlDetectionRepository,
+    sharedUrlText: String? = null,
+    onSharedUrlConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -66,6 +77,21 @@ fun HomeScreen(
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
     var url by rememberSaveable { mutableStateOf("") }
+    var result by remember { mutableStateOf<UrlDetectionResult?>(null) }
+
+    LaunchedEffect(sharedUrlText) {
+        val sharedText = sharedUrlText?.trim()
+        if (sharedText.isNullOrEmpty()) {
+            return@LaunchedEffect
+        }
+        val detection = urlDetectionRepository.detect(sharedText)
+        url = detection.detectedUrl?.normalizedUrl
+            ?: detection.candidates.firstOrNull()?.normalizedUrl
+            ?: sharedText
+        result = detection
+        focusManager.clearFocus()
+        onSharedUrlConsumed()
+    }
 
     DoloScreen(modifier = modifier) {
         Text(
@@ -87,8 +113,13 @@ fun HomeScreen(
         DoloCard {
             OutlinedTextField(
                 value = url,
-                onValueChange = { url = it.take(2048) },
-                modifier = Modifier.fillMaxWidth(),
+                onValueChange = {
+                    url = it.take(MAX_INPUT_LENGTH)
+                    result = null
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home-url-input"),
                 label = { Text(stringResource(R.string.home_url_label)) },
                 placeholder = { Text(stringResource(R.string.home_url_placeholder)) },
                 leadingIcon = {
@@ -107,7 +138,8 @@ fun HomeScreen(
                                 null
                             }
                             if (!pasted.isNullOrEmpty()) {
-                                url = pasted.take(2048)
+                                url = pasted.take(MAX_INPUT_LENGTH)
+                                result = null
                             }
                             focusManager.clearFocus()
                         },
@@ -126,7 +158,10 @@ fun HomeScreen(
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(
-                    onDone = { focusManager.clearFocus() },
+                    onDone = {
+                        focusManager.clearFocus()
+                        result = urlDetectionRepository.detect(url)
+                    },
                 ),
             )
 
@@ -135,7 +170,12 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = { url = "" }) {
+                    TextButton(
+                        onClick = {
+                            url = ""
+                            result = null
+                        },
+                    ) {
                         Text(stringResource(R.string.home_clear))
                     }
                 }
@@ -143,11 +183,15 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.size(12.dp))
             Button(
-                onClick = {},
-                enabled = false,
+                onClick = {
+                    focusManager.clearFocus()
+                    result = urlDetectionRepository.detect(url)
+                },
+                enabled = url.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp),
+                    .heightIn(min = 52.dp)
+                    .testTag("home-analyze-button"),
                 shape = MaterialTheme.shapes.medium,
             ) {
                 Text(
@@ -155,11 +199,17 @@ fun HomeScreen(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Spacer(modifier = Modifier.size(8.dp))
-            Text(
-                text = stringResource(R.string.home_analyze_unavailable),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+
+        result?.let { detection ->
+            Spacer(modifier = Modifier.size(12.dp))
+            DoloUrlResultCard(
+                result = detection,
+                onSelectCandidate = { candidate ->
+                    url = candidate.normalizedUrl
+                    result = urlDetectionRepository.detectCandidate(candidate.normalizedUrl)
+                    focusManager.clearFocus()
+                },
             )
         }
 
@@ -257,7 +307,7 @@ private fun FeatureRow(
 @Composable
 private fun HomeScreenLightPreview() {
     DoloTheme(themeMode = ThemeMode.LIGHT) {
-        HomeScreen()
+        HomeScreen(urlDetectionRepository = UrlDetectionRepositoryImpl())
     }
 }
 
@@ -265,6 +315,6 @@ private fun HomeScreenLightPreview() {
 @Composable
 private fun HomeScreenDarkPreview() {
     DoloTheme(themeMode = ThemeMode.DARK) {
-        HomeScreen()
+        HomeScreen(urlDetectionRepository = UrlDetectionRepositoryImpl())
     }
 }

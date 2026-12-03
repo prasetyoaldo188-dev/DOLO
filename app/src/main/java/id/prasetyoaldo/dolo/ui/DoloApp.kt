@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import id.prasetyoaldo.dolo.domain.model.ThemeMode
 import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
+import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import id.prasetyoaldo.dolo.ui.components.DoloBottomBar
 import id.prasetyoaldo.dolo.ui.components.DoloTopBar
 import id.prasetyoaldo.dolo.ui.navigation.DoloDestination
@@ -33,6 +35,9 @@ import kotlinx.coroutines.launch
 fun DoloApp(
     settingsRepository: SettingsRepository,
     networkConnectivityRepository: NetworkConnectivityRepository,
+    urlDetectionRepository: UrlDetectionRepository,
+    sharedUrlText: String? = null,
+    onSharedUrlConsumed: () -> Unit = {},
 ) {
     var destinationName by rememberSaveable { mutableStateOf(DoloDestination.HOME.name) }
     val themeModeFlow = remember(settingsRepository) {
@@ -43,6 +48,12 @@ fun DoloApp(
     val destination = remember(destinationName) { DoloDestination.valueOf(destinationName) }
     val stateHolder = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(sharedUrlText) {
+        if (!sharedUrlText.isNullOrBlank()) {
+            destinationName = DoloDestination.HOME.name
+        }
+    }
 
     DoloTheme(themeMode = themeMode) {
         BackHandler(enabled = destination != DoloDestination.HOME) {
@@ -66,7 +77,12 @@ fun DoloApp(
             ) {
                 stateHolder.SaveableStateProvider(destination.name) {
                     when (destination) {
-                        DoloDestination.HOME -> HomeScreen(networkStatus = networkStatus)
+                        DoloDestination.HOME -> HomeScreen(
+                            networkStatus = networkStatus,
+                            urlDetectionRepository = urlDetectionRepository,
+                            sharedUrlText = sharedUrlText,
+                            onSharedUrlConsumed = onSharedUrlConsumed,
+                        )
 
                         DoloDestination.DOWNLOADS -> DownloadsScreen(
                             onOpenHome = { destinationName = DoloDestination.HOME.name },

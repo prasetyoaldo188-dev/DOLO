@@ -18,13 +18,13 @@
     <string name="home_url_placeholder">https://...</string>
     <string name="home_paste">Tempel dari papan klip</string>
     <string name="home_clear">Bersihkan tautan</string>
-    <string name="home_input_helper">Analisis tautan belum aktif pada versi ini.</string>
-    <string name="home_analyze">Analisis tautan</string>
-    <string name="home_analyze_unavailable">Tombol aktif setelah fitur analisis tersedia.</string>
+    <string name="home_input_helper">DOLO memeriksa tautan di perangkat tanpa membukanya.</string>
+    <string name="home_analyze">Periksa tautan</string>
+    <string name="home_analyze_unavailable">Pemrosesan media belum tersedia pada versi ini.</string>
     <string name="home_privacy_title">Tetap lokal</string>
-    <string name="home_privacy_body">DOLO tidak memakai akun atau backend privat untuk menyimpan tautanmu.</string>
-    <string name="home_preparing_title">Yang sedang disiapkan</string>
-    <string name="home_preparing_desc">Tahap berikutnya akan menghubungkan antarmuka ini ke proses unduhan.</string>
+    <string name="home_privacy_body">Tautan diperiksa di perangkat dan tidak disimpan, dibuka, atau dikirim ke server.</string>
+    <string name="home_preparing_title">Setelah tautan dikenali</string>
+    <string name="home_preparing_desc">Pemilihan format dan unduhan akan tersedia pada tahap berikutnya.</string>
     <string name="home_feature_format_title">Pilih format</string>
     <string name="home_feature_format_body">Video, audio, atau gambar sesuai sumber.</string>
     <string name="home_feature_save_title">Simpan ke perangkat</string>
@@ -33,6 +33,62 @@
     <string name="home_feature_history_body">Aktivitas unduhan dapat dilihat kembali.</string>
     <string name="home_feature_soon">Segera</string>
     <string name="home_version">DOLO %1$s</string>
+
+    <string name="url_result_platform">Platform</string>
+    <string name="url_result_kind">Jenis</string>
+    <string name="url_result_host">Domain</string>
+    <string name="url_result_link">Tautan</string>
+    <string name="url_multiple_choose">Pilih satu tautan untuk diperiksa:</string>
+    <string name="url_multiple_select">Pilih</string>
+    <string name="url_download_unavailable">Pemrosesan media belum tersedia pada versi ini.</string>
+
+    <string name="url_platform_tiktok">TikTok</string>
+    <string name="url_platform_instagram">Instagram</string>
+    <string name="url_platform_facebook">Facebook</string>
+    <string name="url_platform_youtube">YouTube</string>
+    <string name="url_platform_pinterest">Pinterest</string>
+    <string name="url_platform_x">X</string>
+    <string name="url_platform_reddit">Reddit</string>
+    <string name="url_platform_unknown">Belum didukung</string>
+
+    <string name="url_kind_video">Video</string>
+    <string name="url_kind_short_video">Video pendek</string>
+    <string name="url_kind_post">Postingan</string>
+    <string name="url_kind_profile">Profil</string>
+    <string name="url_kind_pin">Pin</string>
+    <string name="url_kind_subreddit_post">Postingan Reddit</string>
+    <string name="url_kind_short_link">Tautan pendek</string>
+    <string name="url_kind_unknown">Tidak diketahui</string>
+
+    <string name="url_tag_recognized">Dikenali</string>
+    <string name="url_tag_valid">Valid</string>
+    <string name="url_tag_multiple">Beberapa</string>
+    <string name="url_tag_unsupported">Tidak didukung</string>
+    <string name="url_tag_unsafe">Tidak aman</string>
+    <string name="url_tag_attention">Perlu diperiksa</string>
+
+    <string name="url_status_empty_title">Belum ada tautan</string>
+    <string name="url_status_empty_body">Tempel atau ketik tautan terlebih dahulu.</string>
+    <string name="url_status_too_long_title">Teks terlalu panjang</string>
+    <string name="url_status_too_long_body">Pendekkan teks lalu coba periksa lagi.</string>
+    <string name="url_status_no_url_title">Tautan tidak ditemukan</string>
+    <string name="url_status_no_url_body">Teks ini tidak memuat tautan yang bisa diperiksa.</string>
+    <string name="url_status_multiple_title">Ada beberapa tautan</string>
+    <string name="url_status_multiple_body">Pilih satu tautan yang ingin diperiksa.</string>
+    <string name="url_status_valid_title">Tautan valid</string>
+    <string name="url_status_valid_body">Platform dikenali, tetapi jenis kontennya belum dapat dipastikan.</string>
+    <string name="url_status_recognized_title">Tautan dikenali</string>
+    <string name="url_status_recognized_body">Platform dan jenis tautan berhasil dikenali di perangkat.</string>
+    <string name="url_status_short_title">Tautan pendek dikenali</string>
+    <string name="url_status_short_body">Tautan pendek dikenali. Tujuan akhirnya belum diperiksa.</string>
+    <string name="url_status_domain_title">Platform belum didukung</string>
+    <string name="url_status_domain_body">Tautan valid, tetapi domain ini belum ada di katalog DOLO.</string>
+    <string name="url_status_scheme_title">Hanya tautan HTTPS</string>
+    <string name="url_status_scheme_body">DOLO tidak memproses tautan non-HTTPS.</string>
+    <string name="url_status_invalid_title">Format tautan tidak valid</string>
+    <string name="url_status_invalid_body">Periksa kembali alamat tautan, termasuk awalan https://.</string>
+    <string name="url_status_unsafe_title">Tautan tidak aman</string>
+    <string name="url_status_unsafe_body">DOLO menolak alamat lokal, IP, kredensial, atau port yang tidak aman.</string>
 
     <string name="network_status_unknown">Memeriksa jaringan</string>
     <string name="network_status_offline">Offline</string>
@@ -105,11 +161,11 @@
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Tautan dan file akan diproses di perangkat saat fitur terkait tersedia.\n\nPada versi ini belum ada tautan yang dianalisis atau file yang diunduh. Status konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Pilihan tema disimpan secara lokal di perangkat.</string>
+    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Tautan yang kamu masukkan diperiksa di perangkat tanpa dibuka, disimpan, atau dikirim ke server.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Pilihan tema disimpan secara lokal di perangkat. Pemrosesan media dan unduhan belum aktif pada versi ini.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
     <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk indikator konektivitas serta fitur online pada fase berikutnya. Tidak ada izin penyimpanan luas. Izin tambahan akan diminta hanya saat fitur yang membutuhkannya tersedia.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
-    <string name="settings_help_dialog_body">Fitur analisis tautan dan unduhan belum aktif pada versi 0.1.0. Kamu tetap dapat mengganti tema dan membaca informasi privasi di halaman ini.\n\nJika tombol analisis tidak aktif, itu memang disengaja sampai proses unduhan selesai dibangun.</string>
+    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan berjalan di perangkat tanpa membuka tautan.\n\nTautan pendek dikenali, tetapi tujuan akhirnya tidak diperiksa. Pemrosesan media dan unduhan belum aktif pada versi 0.1.0.</string>
     <string name="settings_about_dialog_title">Tentang DOLO</string>
     <string name="settings_about_dialog_body">DOLO — Social Downloader\nVersi %1$s\n\nAplikasi Android native dengan Jetpack Compose dan Material 3. Dibangun local-first tanpa akun dan tanpa backend privat.</string>
 </resources>

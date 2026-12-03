@@ -1,12 +1,15 @@
 package id.prasetyoaldo.dolo
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -19,13 +22,26 @@ class MainActivityTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun homeScreenShowsHonestEntryState() {
+    fun homeScreenChecksUrlLocally() {
         composeTestRule
             .onNodeWithText("Simpan media sosial, tetap di perangkatmu.")
             .assertIsDisplayed()
         composeTestRule
-            .onNodeWithText("Analisis tautan")
+            .onNodeWithTag("home-analyze-button")
             .assertIsNotEnabled()
+
+        composeTestRule
+            .onNodeWithTag("home-url-input")
+            .performTextInput("https://youtu.be/dQw4w9WgXcQ")
+        composeTestRule
+            .onNodeWithTag("home-analyze-button")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Tautan pendek dikenali")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

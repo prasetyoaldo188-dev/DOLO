@@ -8,9 +8,11 @@ import id.prasetyoaldo.dolo.data.network.http.DoloHttpClient
 import id.prasetyoaldo.dolo.data.repository.DownloadHistoryRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.NetworkConnectivityRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.SettingsRepositoryImpl
+import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
+import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +34,8 @@ class AppContainer(context: Context) {
 
     val networkConnectivityRepository: NetworkConnectivityRepository =
         NetworkConnectivityRepositoryImpl(networkMonitor, applicationScope)
+
+    val urlDetectionRepository: UrlDetectionRepository = UrlDetectionRepositoryImpl()
 
     val httpClient: OkHttpClient = DoloHttpClient.create()
 }
