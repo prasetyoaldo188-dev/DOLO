@@ -176,7 +176,7 @@ class SafeHttpFetcherTest {
         override suspend fun get(url: HttpUrl, maxBodyBytes: Long): ScraperHttpResponse {
             urls += url
             this.maxBodyBytes += maxBodyBytes
-            return queued.removeFirst()
+            return queued.removeAt(0)
         }
     }
 }
