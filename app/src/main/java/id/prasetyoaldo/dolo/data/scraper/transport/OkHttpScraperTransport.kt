@@ -1,6 +1,7 @@
 package id.prasetyoaldo.dolo.data.scraper.transport
 
 import id.prasetyoaldo.dolo.BuildConfig
+import id.prasetyoaldo.dolo.data.scraper.HtmlContentTypeValidator
 import id.prasetyoaldo.dolo.data.scraper.ScraperException
 import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import java.io.ByteArrayOutputStream
@@ -42,6 +43,16 @@ class OkHttpScraperTransport(
                         try {
                             response.use {
                                 val statusCode = response.code
+                                val contentType = response.header("Content-Type")
+                                if (statusCode in 200..299 &&
+                                    !HtmlContentTypeValidator.isSupported(contentType)
+                                ) {
+                                    throw ScraperException(
+                                        message = "Jenis konten tidak didukung.",
+                                        status = ScraperStatus.UNSUPPORTED_CONTENT_TYPE,
+                                        httpStatus = statusCode,
+                                    )
+                                }
                                 val body = if (statusCode in 200..299) {
                                     readBody(response, maxBodyBytes)
                                 } else {
@@ -52,7 +63,7 @@ class OkHttpScraperTransport(
                                         ScraperHttpResponse(
                                             statusCode = statusCode,
                                             location = response.header("Location"),
-                                            contentType = response.header("Content-Type"),
+                                            contentType = contentType,
                                             body = body,
                                         ),
                                     )
