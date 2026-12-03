@@ -1,13 +1,12 @@
 package id.prasetyoaldo.dolo.data.scraper.fetch
 
+import id.prasetyoaldo.dolo.data.scraper.HtmlContentTypeValidator
 import id.prasetyoaldo.dolo.data.scraper.ScraperException
 import id.prasetyoaldo.dolo.data.scraper.transport.ScraperHttpTransport
 import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import id.prasetyoaldo.dolo.domain.model.UrlPlatform
 import java.nio.charset.Charset
-import java.util.Locale
 import okhttp3.HttpUrl
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
 class SafeHttpFetcher(
     private val transport: ScraperHttpTransport,
@@ -63,17 +62,12 @@ class SafeHttpFetcher(
                 )
             }
 
-            val mediaType = response.contentType?.toMediaTypeOrNull()
-                ?: throw ScraperException(
-                    message = "Jenis konten tidak didukung.",
-                    status = ScraperStatus.UNSUPPORTED_CONTENT_TYPE,
-                    httpStatus = response.statusCode,
-                )
-            val type = mediaType.type.lowercase(Locale.ROOT)
-            val subtype = mediaType.subtype.lowercase(Locale.ROOT)
-            val isHtml = (type == "text" && subtype == "html") ||
-                (type == "application" && subtype == "xhtml+xml")
-            if (!isHtml) {
+            val contentType = response.contentType
+            val mediaType = HtmlContentTypeValidator.parse(contentType)
+            if (contentType == null ||
+                mediaType == null ||
+                !HtmlContentTypeValidator.isSupported(mediaType)
+            ) {
                 throw ScraperException(
                     message = "Jenis konten tidak didukung.",
                     status = ScraperStatus.UNSUPPORTED_CONTENT_TYPE,
@@ -81,18 +75,16 @@ class SafeHttpFetcher(
                 )
             }
 
-            val charset = try {
-                mediaType.charset(Charsets.UTF_8) ?: Charsets.UTF_8
-            } catch (exception: IllegalArgumentException) {
-                Charsets.UTF_8
-            }
-            val body = decode(response.body, charset).removePrefix("\uFEFF")
+            val body = decode(
+                response.body,
+                HtmlContentTypeValidator.charset(mediaType),
+            ).removePrefix("\uFEFF")
 
             return FetchedPage(
                 requestedUrl = initialUrl,
                 finalUrl = currentUrl,
                 statusCode = response.statusCode,
-                contentType = response.contentType,
+                contentType = contentType,
                 body = body,
                 fetchedAtEpochMillis = currentTimeMillis(),
             )

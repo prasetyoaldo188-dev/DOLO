@@ -34,7 +34,9 @@ hasil deteksi Phase 5
   -> validasi URL awal
   -> permintaan HTTPS dengan redirect manual
   -> validasi tujuan redirect
-  -> batas ukuran dan tipe konten
+  -> periksa status HTTP
+  -> periksa Content-Type sebelum body
+  -> baca body dengan batas 2 MiB
   -> parsing metadata
   -> adapter platform
   -> ScraperResult
@@ -62,13 +64,90 @@ Status yang digunakan:
 - Hanya metode GET.
 - URL dengan kredensial ditolak.
 - Host harus termasuk katalog Phase 5.
-- DNS resolver memeriksa semua alamat hasil resolusi dan menolak alamat loopback, privat, link-local, multicast, reserved, IPv4-mapped yang tidak aman, serta rentang khusus.
+- DNS resolver memeriksa semua alamat hasil resolusi dan menolak alamat loopback, privat, link-local, multicast, reserved, IPv4-mapped, serta rentang khusus.
+- IPv6 hanya diterima dari ruang Global Unicast `2000::/3` dan harus lolos pemeriksaan prefix khusus.
 - Redirect tidak diikuti otomatis. Maksimal lima redirect, dan tujuan harus tetap berada di platform yang sama.
 - Tidak ada cookie, header otorisasi, token, atau browser spoofing.
 - Proxy dinonaktifkan untuk client scraper.
 - Hanya `text/html` dan `application/xhtml+xml` yang diterima.
+- Content-Type diperiksa sebelum body dibaca.
 - Body dibaca bertahap dan dihentikan jika melewati 2 MiB.
 - Timeout dan pembatalan coroutine diteruskan ke OkHttp.
+
+## Phase 6.1 Security Hardening
+
+Phase 6.1 memperketat dua area tanpa menambah fitur baru.
+
+### IPv6 Global Unicast policy
+
+- Alamat IPv6 hanya diterima jika berada di `2000::/3`.
+- Pemeriksaan memakai operasi bit pada byte alamat, bukan pencocokan string.
+- Alamat di luar `2000::/3` langsung ditolak.
+- Alamat yang berada di dalam `2000::/3` tetapi termasuk prefix khusus tetap ditolak.
+
+Prefix khusus yang ditolak:
+
+- `2001::/23`, termasuk Teredo, benchmarking, ORCHID, dan alokasi lain di dalamnya.
+- `2001:db8::/32`.
+- `2002::/16` untuk seluruh ruang 6to4.
+- `3fff::/20`.
+- `2620:4f:8000::/48`.
+- Prefix non-global seperti `100::/64`, `5f00::/16`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`, `::/128`, dan `::1/128` tetap ditolak karena berada di luar `2000::/3`.
+
+Alamat global yang tetap diterima mencakup `2001:4860:4860::8888`, `2606:4700:4700::1111`, dan `2404:6800:4003::1`.
+
+### IPv4-mapped IPv6 policy
+
+- `::ffff:0:0/96` ditolak sebagai alamat IPv6 tujuan.
+- Alamat IPv4-mapped global dan privat tidak diterima melalui jalur IPv6.
+- Alamat IPv4 biasa tetap melalui validasi IPv4 yang sudah ada.
+- Test menggunakan byte 16-byte eksplisit agar tidak bergantung pada normalisasi `InetAddress.getByName()`.
+
+### Referensi IANA
+
+- IANA IPv6 Special-Purpose Address Registry, last updated 2025-10-09.
+- IANA IPv6 Global Unicast Address Space, last updated 2025-10-10.
+- RFC 4291 untuk struktur alamat IPv6.
+- Registry tidak diambil saat runtime. Daftar prefix dikunci di kode dan diuji secara lokal.
+
+### Early Content-Type enforcement
+
+Urutan response pada transport:
+
+1. Response diterima.
+2. Status HTTP diperiksa.
+3. Response non-2xx tidak dibaca body-nya.
+4. Untuk response 2xx, Content-Type diperiksa sebelum body dibaca.
+5. Content-Type yang tidak didukung menghasilkan `UNSUPPORTED_CONTENT_TYPE`.
+6. Hanya response HTML yang body-nya dibaca.
+7. Body dibaca bertahap dengan batas 2 MiB pada byte hasil dekompresi.
+8. `SafeHttpFetcher` tetap melakukan validasi Content-Type sebagai lapisan kedua.
+
+Content-Type yang didukung adalah `text/html` dan `application/xhtml+xml`, termasuk parameter charset. Content-Type kosong, malformed, JSON, teks biasa, binary, gambar, video, dan audio ditolak.
+
+### Test tambahan
+
+- IPv6 Global Unicast valid diterima.
+- Alamat di luar `2000::/3` ditolak.
+- Prefix khusus dan documentation ditolak.
+- IPv4-mapped IPv6 ditolak dengan byte eksplisit.
+- Input IPv6 dengan panjang byte salah tidak menyebabkan crash.
+- Empat variasi Content-Type HTML yang didukung diterima.
+- Content-Type non-HTML ditolak sebelum body dibaca.
+- Content-Type kosong atau malformed ditolak.
+- Response 401, 403, dan 429 tidak membaca body.
+- Response 3xx tidak membaca body dan tetap membawa Location.
+- Body lebih dari 2 MiB ditolak.
+- Chunked body tanpa Content-Length dibatasi.
+- Body gzip yang membesar setelah dekompresi dibatasi.
+- Pembatalan coroutine membatalkan call OkHttp.
+
+### Batasan Phase 6.1
+
+- Daftar prefix khusus adalah snapshot registry dan perlu ditinjau jika IANA memperbarui registry.
+- Kebijakan IPv6 sengaja konservatif dan dapat menolak alamat global yang berada di prefix khusus.
+- Pemeriksaan Content-Type bergantung pada header server. Server yang salah memberi label HTML tetap tidak dapat diproses.
+- Batas 2 MiB dihitung dari byte body yang diterima parser setelah dekompresi, bukan hanya Content-Length.
 
 ## Parsing metadata
 
@@ -118,8 +197,10 @@ UI tidak menampilkan tombol unduhan palsu atau progres palsu.
 Unit test mencakup:
 
 - klasifikasi IP publik dan privat;
+- IPv6 Global Unicast, prefix khusus, dan IPv4-mapped;
 - SafeDns untuk host katalog, host asing, alamat privat, dan resolusi kosong;
 - redirect relatif, redirect lintas platform, batas redirect, tipe konten, dan status HTTP;
+- Content-Type sebelum body dibaca, batas body, chunked, gzip, dan cancellation;
 - pembacaan body bertahap dan batas ukuran pada transport OkHttp;
 - parser Open Graph, Twitter Card, JSON-LD, teks bersih, dan metadata tidak aman;
 - adapter untuk tujuh platform;
