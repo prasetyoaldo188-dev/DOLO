@@ -17,9 +17,10 @@ class HtmlMediaMetadataParser(
     fun parse(document: Document, baseUrl: HttpUrl): ParsedMediaMetadata {
         val candidates = mutableListOf<RawMediaCandidate>()
 
-        fun add(candidate: RawMediaCandidate) {
-            if (candidates.size >= MAX_RAW_CANDIDATES) return
-            candidates += candidate
+        val add: (RawMediaCandidate) -> Unit = { candidate ->
+            if (candidates.size < MAX_RAW_CANDIDATES) {
+                candidates += candidate
+            }
         }
 
         addOpenGraph(document, add)

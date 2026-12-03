@@ -18,7 +18,7 @@ class YouTubeMediaExtractor(
     override fun extract(document: Document, baseUrl: HttpUrl): List<RawMediaCandidate> {
         val output = mutableListOf<RawMediaCandidate>()
         val roots = mutableListOf<Any>()
-        roots += embedded.parseJsonScripts(document)
+        roots.addAll(embedded.parseJsonScripts(document))
         for (text in embedded.scriptTexts(document)) {
             embedded.extractObjectAfter(text, "\"ytInitialPlayerResponse\"")?.let(roots::add)
             embedded.extractObjectAfter(text, "ytInitialPlayerResponse")?.let(roots::add)
