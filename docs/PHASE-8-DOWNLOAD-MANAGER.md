@@ -119,7 +119,7 @@ Yang sengaja tidak didukung:
 
 - Resume memakai ukuran file aktual sebagai sumber kebenaran, bukan hanya nilai database.
 - `Range: bytes=<offset>-` dikirim untuk melanjutkan.
-- Respons `206` harus memiliki `Content-Range` yang cocok.
+- Respons `206` harus memiliki `Content-Range` yang cocok; panjang `Content-Range` juga harus sama dengan `Content-Length` aktual.
 - Respons `200` saat offset > 0 memicu restart dari byte 0.
 - `416` memicu penghapusan file sementara dan restart.
 - Perubahan ETag, Last-Modified, atau total ukuran memicu restart.
@@ -212,6 +212,9 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
 - URL bertanda tangan yang kedaluwarsa menjadi `NEEDS_USER_ACTION` dan harus diambil ulang dari metadata atau tautan publik baru.
 - Tidak ada jaminan unduhan berhasil untuk semua platform; server dapat membatasi akses, mengubah URL, atau memakai DRM.
 - Instrumented test dijalankan pada emulator CI; pengujian perangkat fisik tetap diperlukan untuk perilaku OEM, MediaStore, dan pembatasan baterai tertentu.
+- Migration v1 ke v3 dan v2 ke v3 diuji dengan `MigrationTestHelper`; schema diekspor ke aset instrumented test.
+- Antrean maksimal dua unduhan, recovery, serta lifecycle pause diuji melalui `DownloadCoordinatorTest`.
+- Notifikasi kanal, posting, pembatalan, dan aksi status diuji pada emulator Android.
 
 ## Verifikasi yang disarankan
 
@@ -222,6 +225,6 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
 5. Di perangkat Android 8/9, ulangi dan verifikasi FileProvider serta ekspor SAF.
 6. Uji penolakan HTTP, IP literal, redirect ke HTTP, HTML, signature mismatch, dan URL kedaluwarsa.
 7. Uji penolakan izin notifikasi dan pastikan unduhan tetap berjalan.
-8. Uji process death saat unduhan berjalan, lalu buka aplikasi dan verifikasi recovery.
+8. Uji process death saat unduhan berjalan, lalu buka aplikasi dan verifikasi recovery. Langkah lengkap ada di `docs/PHASE-8-DEVICE-TEST.md`.
 9. Uji kapasitas penuh dan pastikan status menjadi `INSUFFICIENT_STORAGE` serta tidak ada file pending tertinggal.
 10. Uji dua permintaan identik dan pastikan hanya satu task yang dibuat.

@@ -84,7 +84,7 @@ class AppContainer(context: Context) {
         storage = downloadStorage,
         scheduler = downloadScheduler,
         notifier = downloadNotificationManager,
-        engine = downloadEngine,
+        executor = downloadEngine,
     )
 
     fun recoverDownloads() {

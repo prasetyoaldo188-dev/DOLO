@@ -1,6 +1,5 @@
 package id.prasetyoaldo.dolo.data.download
 
-import id.prasetyoaldo.dolo.data.download.engine.DownloadEngine
 import id.prasetyoaldo.dolo.data.download.engine.DownloadFailure
 import id.prasetyoaldo.dolo.data.download.notification.DownloadNotifier
 import id.prasetyoaldo.dolo.data.download.scheduler.DownloadScheduler
@@ -23,13 +22,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+fun interface DownloadTaskExecutor {
+    suspend fun execute(taskId: String)
+}
+
 class DownloadCoordinator(
     private val repository: DownloadTaskRepository,
     private val historyRepository: DownloadHistoryRepository,
     private val storage: DownloadStorage,
     private val scheduler: DownloadScheduler,
     private val notifier: DownloadNotifier,
-    private val engine: DownloadEngine,
+    private val executor: DownloadTaskExecutor,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
@@ -65,7 +68,7 @@ class DownloadCoordinator(
                 val self = coroutineContext[Job]
                 try {
                     downloadSlots.withPermit {
-                        engine.execute(taskId)
+                        executor.execute(taskId)
                     }
                 } finally {
                     synchronized(this@DownloadCoordinator) {

@@ -18,6 +18,7 @@ import id.prasetyoaldo.dolo.domain.repository.DownloadCreateResult
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -98,6 +99,97 @@ class DownloadEngineTest {
     }
 
     @Test
+    fun resumesPartialDownloadWithMatchingRange() = runTest {
+        val prefix = mp4Bytes()
+        val suffix = ByteArray(64) { 7 }
+        val repository = FakeTaskRepository(
+            task().copy(
+                totalBytes = (prefix.size + suffix.size).toLong(),
+                downloadedBytes = prefix.size.toLong(),
+                partialPath = "mem:$taskId",
+                etag = "\"v1\"",
+            ),
+        )
+        val storage = FakeStorage(initialFiles = mapOf(taskId to prefix))
+        val transport = FakeTransport(
+            response(
+                code = 206,
+                body = suffix,
+                contentType = "video/mp4",
+                headers = mapOf(
+                    "Content-Range" to
+                        "bytes ${prefix.size}-${prefix.size + suffix.size - 1}/${prefix.size + suffix.size}",
+                    "ETag" to "\"v1\"",
+                ),
+            ),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = transport.response,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.COMPLETED, task.status)
+        assertEquals((prefix.size + suffix.size).toLong(), task.downloadedBytes)
+        assertEquals(prefix.size.toLong(), requireNotNull(transport.lastRangeStart))
+        assertEquals(1, transport.callCount)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun rejectsPartialResponseWhoseContentRangeLengthMismatches() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val transport = FakeTransport(
+            response(
+                code = 206,
+                body = ByteArray(32) { 1 },
+                contentType = "video/mp4",
+                headers = mapOf("Content-Range" to "bytes 0-63/64"),
+            ),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = transport.response,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.HTTP_ERROR, task.error)
+        assertTrue(transport.callCount > 1)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun storageFailureMarksTaskFailedWithoutLeavingArtifact() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(prepareError = IOException("penyimpanan gagal"))
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.STORAGE_ERROR, task.error)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
     fun signatureMismatchDeletesTemporaryArtifact() = runTest {
         val repository = FakeTaskRepository(task())
         val storage = FakeStorage()
@@ -123,11 +215,12 @@ class DownloadEngineTest {
         storage: FakeStorage,
         history: FakeHistoryRepository,
         response: DownloadHttpResponse,
+        transport: FakeTransport = FakeTransport(response),
     ) = DownloadEngine(
         repository = repository,
         historyRepository = history,
         storage = storage,
-        transport = FakeTransport(response),
+        transport = transport,
         notifier = FakeNotifier(),
         currentTimeMillis = { 1_000L },
     )
@@ -159,17 +252,18 @@ class DownloadEngineTest {
         code: Int,
         body: ByteArray,
         contentType: String,
+        headers: Map<String, String> = emptyMap(),
     ): DownloadHttpResponse {
         val url = sourceUrl.toHttpUrl()
         val request = Request.Builder().url(url).build()
-        val response = Response.Builder()
+        val builder = Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
             .code(code)
             .message("test")
             .body(body.toResponseBody(contentType.toMediaType()))
-            .build()
-        return DownloadHttpResponse(url, response)
+        headers.forEach { (name, value) -> builder.header(name, value) }
+        return DownloadHttpResponse(url, builder.build())
     }
 
     private fun mp4Bytes(): ByteArray = ByteArray(64).also { bytes ->
@@ -178,13 +272,20 @@ class DownloadEngineTest {
     }
 
     private class FakeTransport(
-        private val response: DownloadHttpResponse,
+        val response: DownloadHttpResponse,
     ) : DownloadHttpTransport {
+        var lastRangeStart: Long? = null
+        var callCount = 0
+
         override suspend fun execute(
             url: okhttp3.HttpUrl,
             rangeStart: Long?,
             userAgent: String,
-        ): DownloadHttpResponse = response
+        ): DownloadHttpResponse {
+            callCount += 1
+            lastRangeStart = rangeStart
+            return response
+        }
     }
 
     private class FakeNotifier : DownloadNotifier {
@@ -199,10 +300,18 @@ class DownloadEngineTest {
 
     private class FakeStorage(
         private val available: Long = Long.MAX_VALUE,
+        initialFiles: Map<String, ByteArray> = emptyMap(),
+        private val prepareError: IOException? = null,
     ) : DownloadStorage {
         val files = mutableMapOf<String, ByteArrayOutputStream>()
         var prepareCount = 0
         var deletedTargets = 0
+
+        init {
+            initialFiles.forEach { (id, bytes) ->
+                files[id] = ByteArrayOutputStream().apply { write(bytes) }
+            }
+        }
 
         override suspend fun availableBytes(): Long = available
 
@@ -211,6 +320,7 @@ class DownloadEngineTest {
             proposedDisplayName: String?,
         ): DownloadStorageTarget {
             prepareCount += 1
+            prepareError?.let { throw it }
             files.putIfAbsent(task.id, ByteArrayOutputStream())
             return DownloadStorageTarget(
                 destinationUri = null,

@@ -3,6 +3,7 @@ package id.prasetyoaldo.dolo.data.download.engine
 import id.prasetyoaldo.dolo.data.download.DownloadContentValidation
 import id.prasetyoaldo.dolo.data.download.DownloadContentValidator
 import id.prasetyoaldo.dolo.data.download.DownloadFileNameSanitizer
+import id.prasetyoaldo.dolo.data.download.DownloadTaskExecutor
 import id.prasetyoaldo.dolo.data.download.MediaSignatureResult
 import id.prasetyoaldo.dolo.data.download.MediaSignatureValidator
 import id.prasetyoaldo.dolo.data.download.http.DownloadHttpTransport
@@ -45,8 +46,8 @@ class DownloadEngine(
     private val retryPolicy: DownloadRetryPolicy = DownloadRetryPolicy(),
     private val userAgent: String = "DOLO",
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
-) {
-    suspend fun execute(taskId: String) {
+) : DownloadTaskExecutor {
+    override suspend fun execute(taskId: String) {
         val initial = repository.getById(taskId) ?: return
         if (initial.status != DownloadStatus.QUEUED) return
         if (initial.sourceUrl.isBlank()) {
@@ -308,6 +309,12 @@ class DownloadEngine(
             }
             if (contentRange == null || contentRange.start != offset) {
                 resetForRestart(task, existingTarget, "Rentang respons tidak cocok.")
+            }
+            val rangeEnd = contentRange?.end
+            if (rangeEnd != null && contentLength != null &&
+                contentLength != rangeEnd - offset + 1L
+            ) {
+                resetForRestart(task, existingTarget, "Panjang rentang respons tidak cocok.")
             }
         } else if (offset > 0L) {
             resetForRestart(task, existingTarget, "Server mengabaikan permintaan lanjutan.")
