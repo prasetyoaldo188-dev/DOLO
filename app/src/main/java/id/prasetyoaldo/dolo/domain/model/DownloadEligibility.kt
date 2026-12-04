@@ -31,8 +31,8 @@ object DownloadEligibility {
         if (candidate.securityStatus == MediaUrlSecurityStatus.REJECTED_UNSAFE_URL) {
             return DownloadRejection.UNSAFE_URL
         }
-        if ((candidate.isPreview || candidate.availabilityStatus == MediaAvailabilityStatus.PREVIEW_ONLY) &&
-            candidate.mediaType != MediaType.IMAGE
+        if (candidate.isPreview ||
+            candidate.availabilityStatus == MediaAvailabilityStatus.PREVIEW_ONLY
         ) {
             return DownloadRejection.PREVIEW_ONLY
         }

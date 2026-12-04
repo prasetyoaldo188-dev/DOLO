@@ -41,17 +41,28 @@ class DownloadEligibilityTest {
     }
 
     @Test
-    fun rejectsPreviewVideoButAllowsPreviewImage() {
+    fun rejectsPreviewOnlyCandidatesIncludingImages() {
         assertEquals(
             DownloadRejection.PREVIEW_ONLY,
             DownloadEligibility.rejectionFor(candidate(isPreview = true)),
         )
-        assertTrue(
-            DownloadEligibility.isEligible(
+        assertEquals(
+            DownloadRejection.PREVIEW_ONLY,
+            DownloadEligibility.rejectionFor(
                 candidate(
                     mediaType = MediaType.IMAGE,
                     format = MediaFormat.JPEG,
                     isPreview = true,
+                ),
+            ),
+        )
+        assertEquals(
+            DownloadRejection.PREVIEW_ONLY,
+            DownloadEligibility.rejectionFor(
+                candidate(
+                    mediaType = MediaType.IMAGE,
+                    format = MediaFormat.JPEG,
+                    availabilityStatus = MediaAvailabilityStatus.PREVIEW_ONLY,
                 ),
             ),
         )
