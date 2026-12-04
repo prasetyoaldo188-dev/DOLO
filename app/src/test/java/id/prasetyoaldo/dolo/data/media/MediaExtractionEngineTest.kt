@@ -1,9 +1,12 @@
 package id.prasetyoaldo.dolo.data.media
 
 import id.prasetyoaldo.dolo.domain.model.MediaAvailabilityStatus
+import id.prasetyoaldo.dolo.domain.model.MediaExtractionError
 import id.prasetyoaldo.dolo.domain.model.MediaExtractionStatus
 import id.prasetyoaldo.dolo.domain.model.MediaType
 import id.prasetyoaldo.dolo.domain.model.UrlPlatform
+import okhttp3.HttpUrl
+import org.jsoup.nodes.Document
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -107,5 +110,31 @@ class MediaExtractionEngineTest {
         assertEquals(MediaExtractionStatus.PARTIAL_SUCCESS, result.status)
         assertTrue(result.candidates.single().isManifest)
         assertFalse(result.candidates.single().url.contains("token"))
+    }
+
+    @Test
+    fun reportsParseErrorWhenPlatformExtractorFails() {
+        val registry = PlatformMediaExtractorRegistry(
+            EmbeddedJsonMediaParser(),
+            mapOf(
+                UrlPlatform.YOUTUBE to object : PlatformMediaExtractor {
+                    override val platform: UrlPlatform = UrlPlatform.YOUTUBE
+
+                    override fun extract(
+                        document: Document,
+                        baseUrl: HttpUrl,
+                    ): List<RawMediaCandidate> = throw IllegalStateException("parser rusak")
+                },
+            ),
+        )
+        val result = MediaTestSupport.engine(registry).extract(
+            document = MediaTestSupport.document("<html><head></head><body></body></html>"),
+            baseUrl = MediaTestSupport.youtubeUrl,
+            platform = UrlPlatform.YOUTUBE,
+            sourceUrl = MediaTestSupport.youtubeUrl.toString(),
+        )
+
+        assertEquals(MediaExtractionStatus.PARSE_ERROR, result.status)
+        assertEquals(MediaExtractionError.PARSE_ERROR, result.error)
     }
 }
