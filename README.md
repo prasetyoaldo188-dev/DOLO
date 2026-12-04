@@ -271,14 +271,14 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
 5. Menjalankan unit test, termasuk test Room/migrasi, state machine, deduplikasi, network status, HTTP, URL detection, scraper security, metadata parser, media extractor, download validator/retry/content-range, engine unduhan, repository unduhan, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
-6. Menjalankan instrumented test pada emulator Android CI, termasuk UI Compose dan enkripsi Android Keystore.
+6. Mengompilasi instrumented test (`assembleDebugAndroidTest`) agar kode test tetap diperiksa.
 7. Mengunggah schema Room sebagai artifact.
 8. Menjalankan lint.
 9. Membuat debug APK.
 10. Memverifikasi identitas APK.
 11. Mengunggah debug APK sebagai artifact.
 
-Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
+Eksekusi emulator tidak dijalankan pada runner GitHub-hosted karena runner Linux tidak menyediakan KVM. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
 ## Dokumentasi
 

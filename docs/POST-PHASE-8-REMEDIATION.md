@@ -88,7 +88,7 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 
 ### P1 — Rantai pasok dan CI
 
-**Temuan.** Workflow memakai tag mayor yang dapat berubah, tidak ada CodeQL, dan tidak ada Dependabot.
+**Temuan.** Workflow memakai tag mayor yang dapat berubah, tidak ada CodeQL, dan tidak ada Dependabot. Job emulator pada runner GitHub-hosted Linux gagal karena runner tidak menyediakan KVM.
 
 **Perbaikan.**
 
@@ -96,6 +96,7 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 - Checkout memakai `persist-credentials: false`.
 - Ditambahkan workflow CodeQL untuk Kotlin/Java.
 - Ditambahkan konfigurasi Dependabot untuk Gradle dan GitHub Actions.
+- Job eksekusi emulator dihapus dari CI hosted; kode instrumented test tetap dikompilasi melalui `assembleDebugAndroidTest`. Eksekusi `connectedDebugAndroidTest` dilakukan lokal pada perangkat/emulator dengan akselerasi perangkat keras.
 
 **File.** `.github/workflows/android-ci.yml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml`.
 
@@ -127,7 +128,7 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 
 ## Risiko dan batas yang belum ditangani
 
-- Verifikasi build, unit test, lint, dan instrumented test harus dilakukan di lingkungan dengan Android SDK atau melalui CI.
+- Verifikasi build, unit test, lint, dan kompilasi instrumented test dijalankan di CI. Eksekusi `connectedDebugAndroidTest` harus dilakukan lokal pada perangkat/emulator dengan akselerasi perangkat keras karena runner GitHub-hosted Linux tidak menyediakan KVM.
 - Dependency review belum diaktifkan karena repository belum memiliki snapshot dependency graph Gradle. Untuk mengaktifkannya, tambahkan workflow `gradle/actions/dependency-submission` pada push ke `main` dan pull request, lalu tambahkan job dependency review yang menunggu snapshot tersedia.
 - Perubahan perilaku penyimpanan bergantung pada implementasi MediaStore perangkat; verifikasi perangkat Android 10+ dan Android 8-9 tetap diperlukan.
 - Batas 4 GiB adalah kebijakan produk, bukan batas teknis platform. Nilai dapat disesuaikan di `DownloadEngine.MAX_DOWNLOAD_BYTES`.
@@ -145,4 +146,4 @@ Di lingkungan dengan Android SDK:
 ./gradlew --no-daemon connectedDebugAndroidTest
 ```
 
-Setelah branch didorong, jalankan `Android CI` dan `CodeQL` melalui GitHub Actions, lalu catat hasil sebenarnya. Jangan menandai lulus sebelum log CI tersedia.
+`Android CI` dan `CodeQL` berjalan melalui GitHub Actions. Hasil sebenarnya hanya diambil dari run terbaru pada branch ini; jangan menandai lulus sebelum log CI tersedia. Eksekusi `connectedDebugAndroidTest` memerlukan perangkat atau emulator lokal dengan akselerasi perangkat keras.
