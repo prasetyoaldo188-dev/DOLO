@@ -1,5 +1,6 @@
 package id.prasetyoaldo.dolo.ui.screens.downloads
 
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -70,6 +73,18 @@ fun DownloadsScreen(
         factory = DownloadsViewModel.factory(repository, coordinator),
     )
     val tasks by viewModel.tasks.collectAsState()
+    val actionFailed by viewModel.actionFailed.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(actionFailed) {
+        if (actionFailed) {
+            Toast.makeText(
+                context,
+                R.string.downloads_action_failed,
+                Toast.LENGTH_SHORT,
+            ).show()
+            viewModel.acknowledgeActionFailure()
+        }
+    }
 
     DownloadsScreenContent(
         tasks = tasks,
@@ -359,6 +374,7 @@ private fun errorLabelRes(error: DownloadError): Int = when (error) {
     DownloadError.CONTENT_ENCODING_REJECTED -> R.string.download_error_encoding
     DownloadError.STORAGE_ERROR -> R.string.download_error_storage
     DownloadError.INSUFFICIENT_STORAGE -> R.string.download_error_insufficient_storage
+    DownloadError.FILE_TOO_LARGE -> R.string.download_error_file_too_large
     DownloadError.EXPIRED_LINK -> R.string.download_error_expired_link
     DownloadError.ENCRYPTION_ERROR -> R.string.download_error_encryption
     DownloadError.UNSUPPORTED_MANIFEST -> R.string.download_error_manifest
