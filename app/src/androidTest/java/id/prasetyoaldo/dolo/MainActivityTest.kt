@@ -37,6 +37,8 @@ class MainActivityTest {
         composeTestRule
             .onNodeWithTag("home-url-input")
             .performTextInput("https://youtu.be/dQw4w9WgXcQ")
+        composeTestRule
+            .onNodeWithTag("home-url-input")
             .assertTextContains("https://youtu.be/dQw4w9WgXcQ")
         composeTestRule
             .onNodeWithTag("home-analyze-button")
