@@ -278,7 +278,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 10. Memverifikasi identitas APK.
 11. Mengunggah debug APK sebagai artifact.
 
-Eksekusi emulator tidak dijalankan pada runner GitHub-hosted karena runner Linux tidak menyediakan KVM. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
+Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumnya, job berhenti setelah 25 detik dengan log `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused`; runner hosted tersebut tidak mengekspos `/dev/kvm`. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
 ## Dokumentasi
 

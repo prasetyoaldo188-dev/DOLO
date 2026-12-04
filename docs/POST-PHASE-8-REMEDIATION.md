@@ -93,7 +93,7 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 
 ### P1 — Rantai pasok dan CI
 
-**Temuan.** Workflow memakai tag mayor yang dapat berubah, tidak ada CodeQL, dan tidak ada Dependabot. Job emulator pada runner GitHub-hosted Linux gagal karena runner tidak menyediakan KVM.
+**Temuan.** Workflow memakai tag mayor yang dapat berubah, tidak ada CodeQL, dan tidak ada Dependabot. Job emulator pada runner GitHub-hosted Linux gagal setelah 25 detik. Log job mencatat `You're running a Linux VM where hardware acceleration is not available`, lalu `adb -s emulator-5554 emu kill` gagal dengan `error: could not connect to TCP port 5554: Connection refused`; runner hosted tersebut tidak mengekspos `/dev/kvm`.
 
 **Perbaikan.**
 
@@ -101,7 +101,7 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 - Checkout memakai `persist-credentials: false`.
 - Ditambahkan workflow CodeQL untuk Kotlin/Java.
 - Ditambahkan konfigurasi Dependabot untuk Gradle dan GitHub Actions.
-- Job eksekusi emulator dihapus dari CI hosted; kode instrumented test tetap dikompilasi melalui `assembleDebugAndroidTest`. Eksekusi `connectedDebugAndroidTest` dilakukan lokal pada perangkat/emulator dengan akselerasi perangkat keras.
+- Job eksekusi emulator dihapus dari CI hosted setelah kegagalan 25 detik dengan log `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused`; kode instrumented test tetap dikompilasi melalui `assembleDebugAndroidTest`. Eksekusi `connectedDebugAndroidTest` dilakukan lokal pada perangkat/emulator dengan akselerasi perangkat keras.
 
 **File.** `.github/workflows/android-ci.yml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml`.
 
@@ -155,7 +155,7 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 
 ## Risiko dan batas yang belum ditangani
 
-- Verifikasi build, unit test, lint, dan kompilasi instrumented test dijalankan di CI. Eksekusi `connectedDebugAndroidTest` harus dilakukan lokal pada perangkat/emulator dengan akselerasi perangkat keras karena runner GitHub-hosted Linux tidak menyediakan KVM.
+- Verifikasi build, unit test, lint, dan kompilasi instrumented test dijalankan di CI. Eksekusi `connectedDebugAndroidTest` harus dilakukan lokal pada perangkat atau emulator dengan akselerasi perangkat keras. Runner GitHub-hosted Linux yang dipakai sebelumnya tidak mengekspos `/dev/kvm`; log job berhenti dengan `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused` setelah 25 detik.
 - Dependency review belum diaktifkan karena repository belum memiliki snapshot dependency graph Gradle. Untuk mengaktifkannya, tambahkan workflow `gradle/actions/dependency-submission` pada push ke `main` dan pull request, lalu tambahkan job dependency review yang menunggu snapshot tersedia.
 - Perubahan perilaku penyimpanan bergantung pada implementasi MediaStore perangkat; verifikasi perangkat Android 10+ dan Android 8-9 tetap diperlukan, termasuk pembacaan file pending sebelum publikasi.
 - Rekonsiliasi otomatis riwayat untuk data lama tidak ditambahkan karena dapat menghidupkan kembali entri yang sengaja dihapus pengguna. Perbaikan difokuskan pada jalur sukses baru.
