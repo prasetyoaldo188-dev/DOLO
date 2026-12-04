@@ -6,7 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.Bundle
+import android.os.PersistableBundle
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
@@ -40,7 +40,7 @@ class AndroidDownloadScheduler(
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun scheduleUserInitiated(task: DownloadTask): Boolean {
         val scheduler = jobScheduler ?: return false
-        val extras = Bundle().apply {
+        val extras = PersistableBundle().apply {
             putString(DownloadJobService.EXTRA_TASK_ID, task.id)
         }
         val estimatedBytes: Long = task.totalBytes
@@ -53,7 +53,7 @@ class AndroidDownloadScheduler(
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setUserInitiated(true)
             .setEstimatedNetworkBytes(estimatedBytes, 0L)
-            .setBackoffCriteria(JobInfo.BACKOFF_POLICY_EXPONENTIAL, 30_000L)
+            .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
             .setExtras(extras)
             .setPersisted(false)
         return scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS
