@@ -218,6 +218,32 @@ class IpSafetyTest {
     }
 
     @Test
+    fun acceptsNat64AddressesThatMapToPublicIpv4() {
+        listOf(
+            "64:ff9b::808:808",
+            "64:ff9b::17db:b8b0",
+            "64:ff9b::1727:ad22",
+        ).forEach { raw ->
+            assertTrue(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
+    fun rejectsNat64AddressesThatMapToUnsafeIpv4() {
+        listOf(
+            "64:ff9b::a00:1",
+            "64:ff9b::c0a8:101",
+            "64:ff9b::7f00:1",
+            "64:ff9b::a9fe:a9fe",
+            "64:ff9b::c000:201",
+            "64:ff9b::6440:1",
+            "64:ff9b::e000:1",
+        ).forEach { raw ->
+            assertFalse(raw, IpSafety.isPublic(InetAddress.getByName(raw)))
+        }
+    }
+
+    @Test
     fun rejectsIpv4MappedIpv6Addresses() {
         listOf(
             mappedIpv4(192, 168, 1, 1),

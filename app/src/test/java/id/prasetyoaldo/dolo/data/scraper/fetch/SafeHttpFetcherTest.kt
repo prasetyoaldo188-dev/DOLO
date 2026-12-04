@@ -1,11 +1,14 @@
 package id.prasetyoaldo.dolo.data.scraper.fetch
 
 import id.prasetyoaldo.dolo.data.scraper.ScraperException
+import id.prasetyoaldo.dolo.data.scraper.security.SafeDns
 import id.prasetyoaldo.dolo.data.scraper.transport.ScraperHttpResponse
 import id.prasetyoaldo.dolo.data.scraper.transport.ScraperHttpTransport
 import id.prasetyoaldo.dolo.domain.model.ScraperStatus
 import id.prasetyoaldo.dolo.domain.model.UrlPlatform
+import java.net.InetAddress
 import kotlinx.coroutines.test.runTest
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -44,6 +47,32 @@ class SafeHttpFetcherTest {
         val page = fetcher.fetch("https://vm.tiktok.com/abc".toHttpUrl(), UrlPlatform.TIKTOK)
 
         assertEquals("https://vm.tiktok.com/@dolo/video/1", page.finalUrl.toString())
+        assertEquals(2, transport.urls.size)
+    }
+
+    @Test
+    fun followsTikTokShortLinkWithNat64DnsAndFakeHttpTransport() = runTest {
+        val nat64Addresses = listOf("64:ff9b::17db:b8b0", "64:ff9b::1727:ad22")
+        val nat64Dns = SafeDns(Nat64Dns(nat64Addresses))
+        assertEquals(
+            nat64Addresses.map { InetAddress.getByName(it).hostAddress },
+            nat64Dns.lookup("vt.tiktok.com").map { it.hostAddress },
+        )
+
+        val transport = DnsAwareTransport(
+            dns = nat64Dns,
+            response(
+                status = 302,
+                location = "https://www.tiktok.com/@dolo/video/1?lang=id",
+            ),
+            response(status = 200, contentType = "text/html; charset=UTF-8", body = "<html>ok</html>"),
+        )
+        val page = fetcher(transport).fetch(
+            "https://vt.tiktok.com/ZS123456/".toHttpUrl(),
+            UrlPlatform.TIKTOK,
+        )
+
+        assertEquals("https://www.tiktok.com/@dolo/video/1?lang=id", page.finalUrl.toString())
         assertEquals(2, transport.urls.size)
     }
 
@@ -163,6 +192,25 @@ class SafeHttpFetcherTest {
             throw AssertionError("Permintaan seharusnya gagal.")
         } catch (exception: ScraperException) {
             exception
+        }
+    }
+
+    private class Nat64Dns(
+        private val addresses: List<String>,
+    ) : Dns {
+        override fun lookup(hostname: String): List<InetAddress> =
+            addresses.map { InetAddress.getByName(it) }
+    }
+
+    private class DnsAwareTransport(
+        private val dns: Dns,
+        vararg responses: ScraperHttpResponse,
+    ) : ScraperHttpTransport {
+        private val delegate = FakeTransport(*responses)
+
+        override suspend fun get(url: HttpUrl, maxBodyBytes: Long): ScraperHttpResponse {
+            dns.lookup(url.host)
+            return delegate.get(url, maxBodyBytes)
         }
     }
 

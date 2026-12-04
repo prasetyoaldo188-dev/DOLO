@@ -47,6 +47,27 @@ class SafeDnsTest {
     }
 
     @Test
+    fun acceptsNat64ResolutionsForCatalogHosts() {
+        val addresses = listOf(
+            InetAddress.getByName("64:ff9b::17db:b8b0"),
+            InetAddress.getByName("64:ff9b::1727:ad22"),
+        )
+        val dns = SafeDns(FakeDns(addresses))
+
+        assertEquals(addresses, dns.lookup("www.tiktok.com"))
+    }
+
+    @Test
+    fun rejectsNat64ResolutionsThatMapToPrivateIpv4() {
+        val addresses = listOf(InetAddress.getByName("64:ff9b::c0a8:101"))
+        val dns = SafeDns(FakeDns(addresses))
+
+        assertThrows(UnsafeDnsException::class.java) {
+            dns.lookup("www.tiktok.com")
+        }
+    }
+
+    @Test
     fun rejectsReservedAndUnallocatedIpv6Resolutions() {
         listOf(
             "2001:db8::1",

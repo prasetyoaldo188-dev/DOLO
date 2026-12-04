@@ -53,6 +53,7 @@ object IpSafety {
     fun isPublicIpv6(bytes: ByteArray): Boolean {
         if (bytes.size != 16) return false
         if (isIpv4Mapped(bytes)) return false
+        nat64Ipv4(bytes)?.let { return isPublicIpv4(it) }
         if (!isGlobalUnicast(bytes)) return false
         return Ipv6AllocationPolicy.isAllowed(bytes)
     }
@@ -64,4 +65,18 @@ object IpSafety {
         bytes.take(10).all { it == 0.toByte() } &&
             bytes[10] == 0xFF.toByte() &&
             bytes[11] == 0xFF.toByte()
+
+    private fun nat64Ipv4(bytes: ByteArray): ByteArray? {
+        if (bytes.size != 16) return null
+        if (!bytes.copyOfRange(0, 4).contentEquals(NAT64_WELL_KNOWN_PREFIX)) return null
+        if (bytes.copyOfRange(4, 12).any { it != 0.toByte() }) return null
+        return bytes.copyOfRange(12, 16)
+    }
+
+    private val NAT64_WELL_KNOWN_PREFIX = byteArrayOf(
+        0x00,
+        0x64,
+        0xFF.toByte(),
+        0x9B.toByte(),
+    )
 }

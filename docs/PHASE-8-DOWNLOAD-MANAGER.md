@@ -88,6 +88,7 @@ Yang sengaja tidak didukung:
 - Tidak boleh ada username/password di URL.
 - Menolak localhost, `.localhost`, `.local`, IP literal, host tanpa dot, kontrol karakter, dan URL terlalu panjang.
 - DNS resolver memeriksa semua alamat IPv4/IPv6; alamat privat, loopback, link-local, multicast, unspecified, reserved, dan IPv4-mapped IPv6 ditolak.
+- Alamat NAT64 `64:ff9b::/96` divalidasi dengan mengekstrak IPv4 di dalamnya; hanya IPv4 publik yang diterima.
 - Resolver yang sudah divalidasi dipakai oleh OkHttp untuk mencegah DNS rebinding.
 
 ### Redirect

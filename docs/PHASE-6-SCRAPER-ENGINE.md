@@ -103,6 +103,14 @@ Alamat global yang tetap diterima mencakup `2001:4860:4860::8888`, `2606:4700:47
 - Alamat IPv4 biasa tetap melalui validasi IPv4 yang sudah ada.
 - Test menggunakan byte 16-byte eksplisit agar tidak bergantung pada normalisasi `InetAddress.getByName()`.
 
+### NAT64 well-known prefix policy
+
+- Jaringan IPv6-only dapat mengembalikan alamat NAT64 `64:ff9b::/96` untuk tujuan IPv4.
+- DOLO mengekstrak empat byte IPv4 di akhir prefix tersebut, lalu menjalankan validasi IPv4 yang sama.
+- NAT64 yang memetakan alamat publik diterima; NAT64 yang memetakan loopback, private, link-local, CGNAT, documentation, multicast, atau reserved tetap ditolak.
+- Prefix NAT64 tidak membuka jalur SSRF karena keputusan akhir tetap berdasarkan kebijakan IPv4.
+- Test mencakup NAT64 publik dan NAT64 yang memetakan alamat tidak aman.
+
 ### Referensi IANA
 
 - IANA IPv6 Special-Purpose Address Registry, last updated 2025-10-09.
