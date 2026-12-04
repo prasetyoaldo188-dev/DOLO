@@ -4,11 +4,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,10 +37,15 @@ class MainActivityTest {
         composeTestRule
             .onNodeWithTag("home-url-input")
             .performTextInput("https://youtu.be/dQw4w9WgXcQ")
+            .assertTextContains("https://youtu.be/dQw4w9WgXcQ")
         composeTestRule
             .onNodeWithTag("home-analyze-button")
             .assertIsEnabled()
             .performClick()
+
+        composeTestRule.mainClock.advanceTimeBy(1_000)
+        composeTestRule.waitForIdle()
+        composeTestRule.onRoot(useUnmergedTree = true).printToLog("DOLO_TREE_AFTER_CLICK")
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule
