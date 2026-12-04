@@ -374,7 +374,6 @@ private fun errorLabelRes(error: DownloadError): Int = when (error) {
     DownloadError.CONTENT_ENCODING_REJECTED -> R.string.download_error_encoding
     DownloadError.STORAGE_ERROR -> R.string.download_error_storage
     DownloadError.INSUFFICIENT_STORAGE -> R.string.download_error_insufficient_storage
-    DownloadError.FILE_TOO_LARGE -> R.string.download_error_file_too_large
     DownloadError.EXPIRED_LINK -> R.string.download_error_expired_link
     DownloadError.ENCRYPTION_ERROR -> R.string.download_error_encryption
     DownloadError.UNSUPPORTED_MANIFEST -> R.string.download_error_manifest

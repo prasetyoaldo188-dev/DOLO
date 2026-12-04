@@ -21,14 +21,15 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 
 ### P0-1 — Pemeriksaan kapasitas diabaikan
 
-**Temuan.** `DownloadEngine.ensureCapacity` menangkap `IOException` dari `storage.availableBytes()` lalu kembali tanpa error. Unduhan tetap berjalan ketika kapasitas tidak dapat diperiksa. Pemeriksaan juga tidak dilakukan ketika `Content-Length` tidak diketahui, dan tidak ada batas ukuran transfer.
+**Temuan.** `DownloadEngine.ensureCapacity` menangkap `IOException` dari `storage.availableBytes()` lalu kembali tanpa error. Unduhan tetap berjalan ketika kapasitas tidak dapat diperiksa. Pemeriksaan juga tidak dilakukan ketika `Content-Length` tidak diketahui, dan perhitungan byte berpotensi overflow.
 
 **Perbaikan.**
 
 - Kegagalan membaca kapasitas sekarang menghasilkan `DownloadFailure(STORAGE_ERROR)`; unduhan tidak dilanjutkan.
 - Kapasitas diperiksa untuk respons dengan panjang diketahui maupun tidak diketahui.
 - Pemeriksaan kapasitas berkala memakai byte aktual yang sudah diunduh, bukan hanya metadata awal.
-- Ditambahkan batas ukuran unduhan tunggal 4 GiB dan error baru `DownloadError.FILE_TOO_LARGE`.
+- Penambahan byte unduhan, ambang pemeriksaan berkala, dan `requiredBytes + safety margin` memakai pemeriksaan overflow. Nilai yang mendekati `Long.MAX_VALUE` ditolak sebagai `INSUFFICIENT_STORAGE`, bukan lolos karena overflow.
+- Batas 4 GiB dihapus karena tidak memiliki dasar produk. Pengamanan bergantung pada kapasitas perangkat, margin 64 MB, pemeriksaan berkala, dan pemetaan `ENOSPC` ke `INSUFFICIENT_STORAGE`.
 - `AndroidDownloadStorage.availableBytes()` sekarang mengukur volume penyimpanan bersama pada Android 10+ dan melempar `IOException` jika statistik penyimpanan gagal, bukan mengembalikan `0` atau memakai volume yang salah diam-diam.
 
 **File.** `DownloadEngine.kt`, `AndroidDownloadStorage.kt`, `DownloadError.kt`.
@@ -40,6 +41,8 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 **Perbaikan.**
 
 - Riwayat disimpan sebelum transisi `COMPLETED`, sebagai bagian dari jalur sukses.
+- Insert yang melempar exception dan update yang mengembalikan `false` atau melempar exception sekarang dianggap gagal. `CancellationException` tetap diteruskan.
+- Jika insert gagal karena baris sudah ada, engine mencoba update agar pemanggilan ulang tetap idempotent dan tidak membuat entri duplikat.
 - Jika riwayat gagal disimpan, unduhan ditandai gagal, file hasil dihapus lewat jalur kegagalan yang sudah ada, dan task dapat dicoba lagi.
 - Tujuan akhir diperbarui sebelum riwayat disimpan agar pembersihan file juga benar pada jalur legacy FileProvider.
 - `markFailed` membersihkan entri riwayat parsial untuk task yang gagal.
@@ -61,11 +64,13 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 
 ### P0-4 — Integritas finalisasi penyimpanan
 
-**Temuan.** Finalisasi MediaStore tidak memverifikasi ukuran setelah `IS_PENDING` dilepas. Finalisasi legacy dapat meninggalkan file akhir parsial jika penyalinan gagal, dan ukuran hasil tidak diverifikasi.
+**Temuan.** Finalisasi MediaStore melepas `IS_PENDING` sebelum memverifikasi ukuran, dan menganggap ukuran `null` atau `0` sebagai cocok. Finalisasi legacy dapat meninggalkan file akhir parsial jika penyalinan gagal, dan ukuran hasil tidak diverifikasi.
 
 **Perbaikan.**
 
-- MediaStore: ukuran file diverifikasi setelah finalisasi; file dihapus dan finalisasi gagal jika ukuran tidak cocok.
+- MediaStore: ukuran dibaca selagi item masih pending, dengan prioritas file descriptor (`statSize`), lalu `OpenableColumns.SIZE`, lalu hitung byte stream tanpa memuat seluruh file ke memori. Jika descriptor dan metadata sama-sama tersedia tetapi berbeda, finalisasi gagal.
+- Ukuran yang `null`, `0`, negatif, tidak konsisten, atau tidak dapat dibaca tidak dianggap cocok. File tidak dipublikasikan; item MediaStore dihapus dan error dikembalikan.
+- `IS_PENDING` baru diubah ke `0` setelah ukuran terbukti sama dengan `sizeBytes`. Jika update publikasi gagal, item dihapus.
 - Legacy: file akhir dihapus jika penyalinan gagal; ukuran file akhir harus positif dan sama dengan ukuran sementara sebelum `StoredDownload` dikembalikan.
 
 **File.** `AndroidDownloadStorage.kt`.
@@ -105,11 +110,32 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 Pada `DownloadEngineTest`:
 
 - `capacityProbeFailureStopsDownload` — kegagalan pemeriksaan kapasitas menghentikan unduhan sebelum file dibuat.
-- `rejectsDownloadThatExceedsMaximumSize` — batas ukuran menghasilkan `FILE_TOO_LARGE`.
 - `checksCapacityWhenResponseLengthIsUnknown` — respons tanpa panjang dikenal tetap memeriksa kapasitas.
-- `historyFailureFailsDownloadAndRemovesArtifact` — kegagalan riwayat menggagalkan unduhan dan membersihkan hasil.
-- `FakeStorage` sekarang dapat mensimulasikan kegagalan `availableBytes`.
-- `FakeHistoryRepository` sekarang dapat mensimulasikan kegagalan insert.
+- `rechecksCapacityWhileTransferIsRunning` — kapasitas diperiksa ulang saat byte aktual melewati ambang.
+- `stopsUnknownLengthTransferWhenCapacityDrops` — kapasitas yang menurun di tengah transfer panjang tidak diketahui menghentikan unduhan.
+- `diskFullDuringStreamingMarksInsufficientStorageAndCleansPartial` — `ENOSPC` saat streaming dipetakan ke `INSUFFICIENT_STORAGE` dan file parsial dibersihkan.
+- `rejectsContentLengthNearLongMaxWithoutOverflow` — panjang mendekati `Long.MAX_VALUE` tidak lolos karena overflow.
+- `historyFailureFailsDownloadAndRemovesArtifact` — insert riwayat gagal menggagalkan unduhan dan membersihkan hasil.
+- `historyUpdateFailureFailsDownloadAndRemovesArtifact` — update yang mengembalikan `false` dianggap gagal.
+- `historyUpdateExceptionFailsDownloadAndRemovesArtifact` — exception saat update dianggap gagal.
+- `historyUpdateSuccessCompletesDownload` — update riwayat yang sudah ada tetap menyelesaikan unduhan.
+- `cancellationFromHistoryUpdateIsPropagated` — `CancellationException` tidak ditelan.
+- `FakeStorage` sekarang dapat mensimulasikan urutan kapasitas dan kegagalan tulis.
+- `FakeHistoryRepository` sekarang dapat mensimulasikan insert gagal, update `false`, update exception, dan data awal.
+
+Pada `AndroidDownloadStorageTest`:
+
+- `prepareMediaStoreWritesPendingMetadata` — nama, MIME type, relative path, dan `IS_PENDING=1` ditulis saat prepare.
+- `finalizeMediaStoreSucceedsWhenDescriptorSizeMatches` — ukuran descriptor sama dengan ukuran yang diharapkan berhasil dan item dipublikasikan.
+- `finalizeMediaStoreFailsWhenActualSizeIsSmaller` dan `...IsLarger` — ukuran tidak cocok gagal dan item dihapus.
+- `finalizeMediaStoreUsesMetadataWhenDescriptorIsUnavailable` — metadata dipakai jika descriptor tidak tersedia.
+- `finalizeMediaStoreFallsBackToStreamWhenMetadataIsUnavailable` — hitung byte stream dipakai jika descriptor dan metadata tidak tersedia.
+- `finalizeMediaStoreFailsWhenOnlyMetadataIsZero` — metadata `0` tidak dianggap cocok.
+- `finalizeMediaStoreFailsWhenMetadataDisagreesWithDescriptor` — ukuran yang tidak konsisten gagal.
+- `finalizeMediaStoreFailsWhenSizeCannotBeVerified` — ukuran yang tidak dapat diverifikasi gagal.
+- `finalizeMediaStoreFailsWhenSizeReadThrows` — kegagalan baca ukuran gagal dan membersihkan item.
+- `finalizeMediaStoreDeletesItemWhenPublishFails` — kegagalan publikasi menghapus item.
+- `finalizeMediaStoreDeletesItemWhenExpectedSizeIsInvalid` — ukuran yang diharapkan tidak valid menghapus item.
 
 Pada `PlatformMediaExtractorsTest`:
 
@@ -120,8 +146,9 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 ## Perilaku yang diharapkan setelah perbaikan
 
 - Unduhan tidak pernah berjalan jika kapasitas tidak dapat diperiksa atau tidak mencukupi.
-- Unduhan dengan panjang tidak diketahui tetap memiliki pemeriksaan ruang dan batas ukuran.
-- Unduhan yang selesai selalu memiliki entri riwayat; jika riwayat gagal, status dan file konsisten sebagai gagal.
+- Unduhan dengan panjang tidak diketahui tetap memiliki pemeriksaan ruang berkala; tidak ada batas ukuran arbitrer.
+- Unduhan yang selesai selalu memiliki entri riwayat; insert gagal, update `false`, dan update exception semuanya menghasilkan status gagal yang konsisten.
+- File MediaStore hanya dipublikasikan setelah ukuran terbukti cocok; ukuran yang tidak dapat diverifikasi tidak lolos.
 - Halaman Facebook/Pinterest tidak lagi mengklaim ekstraktor platform yang tidak ada.
 - Error aksi unduhan terlihat oleh pengguna.
 - CI memakai action immutable, menjalankan CodeQL, serta menerima pembaruan dependensi otomatis.
@@ -130,8 +157,7 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 
 - Verifikasi build, unit test, lint, dan kompilasi instrumented test dijalankan di CI. Eksekusi `connectedDebugAndroidTest` harus dilakukan lokal pada perangkat/emulator dengan akselerasi perangkat keras karena runner GitHub-hosted Linux tidak menyediakan KVM.
 - Dependency review belum diaktifkan karena repository belum memiliki snapshot dependency graph Gradle. Untuk mengaktifkannya, tambahkan workflow `gradle/actions/dependency-submission` pada push ke `main` dan pull request, lalu tambahkan job dependency review yang menunggu snapshot tersedia.
-- Perubahan perilaku penyimpanan bergantung pada implementasi MediaStore perangkat; verifikasi perangkat Android 10+ dan Android 8-9 tetap diperlukan.
-- Batas 4 GiB adalah kebijakan produk, bukan batas teknis platform. Nilai dapat disesuaikan di `DownloadEngine.MAX_DOWNLOAD_BYTES`.
+- Perubahan perilaku penyimpanan bergantung pada implementasi MediaStore perangkat; verifikasi perangkat Android 10+ dan Android 8-9 tetap diperlukan, termasuk pembacaan file pending sebelum publikasi.
 - Rekonsiliasi otomatis riwayat untuk data lama tidak ditambahkan karena dapat menghidupkan kembali entri yang sengaja dihapus pengguna. Perbaikan difokuskan pada jalur sukses baru.
 - Izin GitHub, branch protection, signed commits, dan GitHub Releases berada di luar kode dan tidak diklaim berubah.
 

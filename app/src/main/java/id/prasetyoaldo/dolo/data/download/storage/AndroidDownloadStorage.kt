@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
-import android.provider.OpenableColumns
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import id.prasetyoaldo.dolo.data.download.DownloadFileNameSanitizer
@@ -18,10 +17,15 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
 
-class AndroidDownloadStorage(
+class AndroidDownloadStorage internal constructor(
     private val context: Context,
+    private val mediaStore: MediaStoreGateway,
 ) : DownloadStorage {
-    private val resolver = context.contentResolver
+    constructor(context: Context) : this(
+        context = context,
+        mediaStore = ContentResolverMediaStoreGateway(context.contentResolver),
+    )
+
     private val fileExporter = DownloadFileExporter(context)
 
     @Suppress("DEPRECATION")
@@ -56,7 +60,7 @@ class AndroidDownloadStorage(
         }
         val uri = target.destinationUri?.let { value -> Uri.parse(value) }
             ?: throw IOException("Tujuan penyimpanan tidak tersedia.")
-        return resolver.openOutputStream(uri, "wa")
+        return mediaStore.openOutputStream(uri, "wa")
             ?: throw IOException("Tidak dapat membuka tujuan penyimpanan.")
     }
 
@@ -64,7 +68,7 @@ class AndroidDownloadStorage(
         val input = target.partialPath?.let { path ->
             File(path).inputStream()
         } ?: target.destinationUri?.let { value -> Uri.parse(value) }?.let { uri ->
-            resolver.openInputStream(uri)
+            mediaStore.openInputStream(uri)
         } ?: throw IOException("File unduhan tidak ditemukan.")
         return input.use { stream ->
             val buffer = ByteArray(maxBytes)
@@ -83,10 +87,9 @@ class AndroidDownloadStorage(
             return File(path).length().coerceAtLeast(0L)
         }
         val uri = target.destinationUri?.let { value -> Uri.parse(value) } ?: return 0L
-        resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            if (descriptor.statSize >= 0L) return descriptor.statSize
-        }
-        return querySize(uri) ?: 0L
+        return mediaStore.openFileDescriptorSize(uri)
+            ?: mediaStore.querySize(uri)
+            ?: 0L
     }
 
     override suspend fun finalize(
@@ -108,7 +111,7 @@ class AndroidDownloadStorage(
             if (uri.authority == "${context.packageName}.fileprovider") {
                 fileExporter.delete(uri)
             } else {
-                runCatching { resolver.delete(uri, null, null) }
+                runCatching { mediaStore.delete(uri) }
             }
         }
     }
@@ -122,7 +125,7 @@ class AndroidDownloadStorage(
             ?.takeIf { task.partialPath == null }
             ?.let { value -> Uri.parse(value) }
         if (existingUri != null) {
-            val existingSize = querySize(existingUri)
+            val existingSize = mediaStore.querySize(existingUri)
             if (existingSize != null) {
                 return DownloadStorageTarget(
                     destinationUri = existingUri.toString(),
@@ -145,7 +148,7 @@ class AndroidDownloadStorage(
             put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        val uri = mediaStore.insert(values)
             ?: throw IOException("Tidak dapat membuat file unduhan.")
         return DownloadStorageTarget(
             destinationUri = uri.toString(),
@@ -162,24 +165,87 @@ class AndroidDownloadStorage(
     ): StoredDownload {
         val uri = target.destinationUri?.let { value -> Uri.parse(value) }
             ?: throw IOException("URI unduhan tidak tersedia.")
+        if (sizeBytes <= 0L) {
+            runCatching { mediaStore.delete(uri) }
+            throw IOException("Ukuran file unduhan tidak valid.")
+        }
+        val verifiedSize = try {
+            verifyMediaStoreSize(uri)
+        } catch (error: IOException) {
+            runCatching { mediaStore.delete(uri) }
+            throw error
+        }
+        if (verifiedSize != sizeBytes) {
+            runCatching { mediaStore.delete(uri) }
+            throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
+        }
         val values = ContentValues().apply {
             put(MediaStore.Downloads.IS_PENDING, 0)
         }
-        val updated = resolver.update(uri, values, null, null)
-        if (updated <= 0) {
-            runCatching { resolver.delete(uri, null, null) }
-            throw IOException("Tidak dapat menyelesaikan file unduhan.")
+        val updated = try {
+            mediaStore.update(uri, values)
+        } catch (error: Exception) {
+            runCatching { mediaStore.delete(uri) }
+            throw if (error is IOException) {
+                error
+            } else {
+                IOException("Tidak dapat menyelesaikan file unduhan.", error)
+            }
         }
-        val finalSize = querySize(uri)
-        if (finalSize != null && finalSize > 0L && finalSize != sizeBytes) {
-            runCatching { resolver.delete(uri, null, null) }
-            throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
+        if (updated <= 0) {
+            runCatching { mediaStore.delete(uri) }
+            throw IOException("Tidak dapat menyelesaikan file unduhan.")
         }
         return StoredDownload(
             contentUri = uri.toString(),
             displayName = target.displayName,
-            sizeBytes = sizeBytes,
+            sizeBytes = verifiedSize,
         )
+    }
+
+    private fun verifyMediaStoreSize(uri: Uri): Long {
+        val descriptorSize = try {
+            mediaStore.openFileDescriptorSize(uri)
+        } catch (error: Exception) {
+            null
+        }
+        val metadataSize = try {
+            mediaStore.querySize(uri)
+        } catch (error: Exception) {
+            null
+        }
+        if (descriptorSize != null && metadataSize != null && descriptorSize != metadataSize) {
+            throw IOException("Ukuran file unduhan tidak konsisten.")
+        }
+        val resolvedSize = descriptorSize
+            ?: metadataSize
+            ?: try {
+                countStreamBytes(uri)
+            } catch (error: Exception) {
+                null
+            }
+        if (resolvedSize == null || resolvedSize <= 0L) {
+            throw IOException("Ukuran file unduhan tidak dapat diverifikasi.")
+        }
+        return resolvedSize
+    }
+
+    private fun countStreamBytes(uri: Uri): Long? {
+        val input = mediaStore.openInputStream(uri) ?: return null
+        return input.use { stream ->
+            val buffer = ByteArray(COUNT_BUFFER_SIZE)
+            var total = 0L
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                if (read == 0) continue
+                if (total > Long.MAX_VALUE - read.toLong()) {
+                    throw IOException("Ukuran file unduhan tidak valid.")
+                }
+                total += read.toLong()
+            }
+            total
+        }
     }
 
     private fun prepareLegacyFile(
@@ -276,27 +342,10 @@ class AndroidDownloadStorage(
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun uniqueMediaStoreName(requestedName: String): String {
-        if (!mediaStoreNameExists(requestedName)) return requestedName
+        if (!mediaStore.nameExists(requestedName, RELATIVE_PATH)) return requestedName
         return numberedName(requestedName) { candidate ->
-            !mediaStoreNameExists(candidate)
+            !mediaStore.nameExists(candidate, RELATIVE_PATH)
         }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun mediaStoreNameExists(name: String): Boolean {
-        val projection = arrayOf(MediaStore.Downloads._ID)
-        val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND " +
-            "${MediaStore.Downloads.RELATIVE_PATH} = ?"
-        resolver.query(
-            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-            projection,
-            selection,
-            arrayOf(name, RELATIVE_PATH),
-            null,
-        )?.use { cursor ->
-            return cursor.moveToFirst()
-        }
-        return false
     }
 
     private fun numberedName(requestedName: String, available: (String) -> Boolean): String {
@@ -321,19 +370,6 @@ class AndroidDownloadStorage(
             if (!candidate.exists()) return candidate
         }
         return File(directory, "$base-${System.currentTimeMillis()}$extension")
-    }
-
-    private fun querySize(uri: Uri): Long? {
-        val projection = arrayOf(OpenableColumns.SIZE)
-        resolver.query(uri, projection, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (index >= 0 && !cursor.isNull(index)) {
-                    return cursor.getLong(index).coerceAtLeast(0L)
-                }
-            }
-        }
-        return null
     }
 
     private fun mimeTypeFor(task: DownloadTask): String =
@@ -361,5 +397,6 @@ class AndroidDownloadStorage(
         const val DIRECTORY_NAME = "DOLO"
         const val PARTIAL_DIRECTORY = ".partial"
         const val MAX_COLLISION_ATTEMPTS = 99
+        const val COUNT_BUFFER_SIZE = 64 * 1024
     }
 }

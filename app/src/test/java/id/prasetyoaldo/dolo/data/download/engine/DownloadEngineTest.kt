@@ -233,26 +233,6 @@ class DownloadEngineTest {
     }
 
     @Test
-    fun rejectsDownloadThatExceedsMaximumSize() = runTest {
-        val repository = FakeTaskRepository(task())
-        val storage = FakeStorage()
-        val engine = engine(
-            repository = repository,
-            storage = storage,
-            history = FakeHistoryRepository(),
-            response = response(200, mp4Bytes(), "video/mp4"),
-            maxDownloadBytes = 16L,
-        )
-
-        engine.execute(taskId)
-
-        val task = repository.tasks.getValue(taskId)
-        assertEquals(DownloadStatus.FAILED, task.status)
-        assertEquals(DownloadError.FILE_TOO_LARGE, task.error)
-        assertEquals(0, storage.prepareCount)
-    }
-
-    @Test
     fun checksCapacityWhenResponseLengthIsUnknown() = runTest {
         val repository = FakeTaskRepository(task())
         val storage = FakeStorage(available = 0L)
@@ -292,13 +272,196 @@ class DownloadEngineTest {
         assertTrue(storage.files.isEmpty())
     }
 
+    @Test
+    fun rechecksCapacityWhileTransferIsRunning() = runTest {
+        val bytes = mp4Bytes(8 * 1024 * 1024 + 1)
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(
+            availableSequence = listOf(Long.MAX_VALUE, 0L),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, bytes, "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.INSUFFICIENT_STORAGE, task.status)
+        assertEquals(DownloadError.INSUFFICIENT_STORAGE, task.error)
+        assertTrue(storage.deletedTargets > 0)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun stopsUnknownLengthTransferWhenCapacityDrops() = runTest {
+        val bytes = mp4Bytes(8 * 1024 * 1024 + 1)
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(
+            availableSequence = listOf(Long.MAX_VALUE, 0L),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = unknownLengthResponse(bytes, "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.INSUFFICIENT_STORAGE, task.status)
+        assertEquals(DownloadError.INSUFFICIENT_STORAGE, task.error)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun diskFullDuringStreamingMarksInsufficientStorageAndCleansPartial() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(
+            writeError = IOException("No space left on device"),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.INSUFFICIENT_STORAGE, task.status)
+        assertEquals(DownloadError.INSUFFICIENT_STORAGE, task.error)
+        assertNull(task.destinationUri)
+        assertTrue(storage.deletedTargets > 0)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun rejectsContentLengthNearLongMaxWithoutOverflow() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(available = Long.MAX_VALUE)
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = hugeLengthResponse(mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.INSUFFICIENT_STORAGE, task.status)
+        assertEquals(DownloadError.INSUFFICIENT_STORAGE, task.error)
+        assertEquals(0, storage.prepareCount)
+    }
+
+    @Test
+    fun historyUpdateFailureFailsDownloadAndRemovesArtifact() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(
+                initialItems = listOf(existingHistoryItem()),
+                updateResult = false,
+            ),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.STORAGE_ERROR, task.error)
+        assertNull(task.destinationUri)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun historyUpdateExceptionFailsDownloadAndRemovesArtifact() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(
+                initialItems = listOf(existingHistoryItem()),
+                updateError = IOException("riwayat gagal diperbarui"),
+            ),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.STORAGE_ERROR, task.error)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun historyUpdateSuccessCompletesDownload() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val history = FakeHistoryRepository(
+            initialItems = listOf(existingHistoryItem()),
+        )
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.COMPLETED, task.status)
+        assertEquals(mp4Bytes().size.toLong(), history.items.single().sizeBytes)
+    }
+
+    @Test
+    fun cancellationFromHistoryUpdateIsPropagated() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(
+                initialItems = listOf(existingHistoryItem()),
+                updateError = kotlinx.coroutines.CancellationException("dibatalkan"),
+            ),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        val error = runCatching { engine.execute(taskId) }.exceptionOrNull()
+
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(DownloadStatus.DOWNLOADING, repository.tasks.getValue(taskId).status)
+    }
+
+    private fun existingHistoryItem() = DownloadedMedia(
+        id = taskId,
+        displayName = "lama.mp4",
+        sourceHost = "cdn.example.com",
+        mediaType = MediaType.VIDEO,
+        mimeType = "video/mp4",
+        contentUri = "content://download/lama",
+        sizeBytes = 1L,
+        createdAtEpochMillis = 1L,
+    )
+
     private fun engine(
         repository: FakeTaskRepository,
         storage: FakeStorage,
         history: FakeHistoryRepository,
         response: DownloadHttpResponse,
         transport: FakeTransport = FakeTransport(response),
-        maxDownloadBytes: Long = 4L * 1024L * 1024L * 1024L,
     ) = DownloadEngine(
         repository = repository,
         historyRepository = history,
@@ -306,7 +469,6 @@ class DownloadEngineTest {
         transport = transport,
         notifier = FakeNotifier(),
         currentTimeMillis = { 1_000L },
-        maxDownloadBytes = maxDownloadBytes,
     )
 
     private fun task() = DownloadTask(
@@ -373,7 +535,30 @@ class DownloadEngineTest {
         return DownloadHttpResponse(url, response)
     }
 
-    private fun mp4Bytes(): ByteArray = ByteArray(64).also { bytes ->
+    private fun hugeLengthResponse(
+        body: ByteArray,
+        contentType: String,
+    ): DownloadHttpResponse {
+        val url = sourceUrl.toHttpUrl()
+        val request = Request.Builder().url(url).build()
+        val responseBody = object : ResponseBody() {
+            override fun contentType() = contentType.toMediaType()
+
+            override fun contentLength(): Long = Long.MAX_VALUE
+
+            override fun source(): BufferedSource = Buffer().write(body)
+        }
+        val response = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("test")
+            .body(responseBody)
+            .build()
+        return DownloadHttpResponse(url, response)
+    }
+
+    private fun mp4Bytes(size: Int = 64): ByteArray = ByteArray(size).also { bytes ->
         "ftyp".toByteArray().copyInto(bytes, 4)
         "isom".toByteArray().copyInto(bytes, 8)
     }
@@ -410,10 +595,13 @@ class DownloadEngineTest {
         initialFiles: Map<String, ByteArray> = emptyMap(),
         private val prepareError: IOException? = null,
         private val availableError: IOException? = null,
+        private val availableSequence: List<Long>? = null,
+        private val writeError: IOException? = null,
     ) : DownloadStorage {
         val files = mutableMapOf<String, ByteArrayOutputStream>()
         var prepareCount = 0
         var deletedTargets = 0
+        private var availableIndex = 0
 
         init {
             initialFiles.forEach { (id, bytes) ->
@@ -423,6 +611,12 @@ class DownloadEngineTest {
 
         override suspend fun availableBytes(): Long {
             availableError?.let { throw it }
+            val sequence = availableSequence
+            if (sequence != null && sequence.isNotEmpty()) {
+                val value = sequence[minOf(availableIndex, sequence.lastIndex)]
+                availableIndex += 1
+                return value
+            }
             return available
         }
 
@@ -441,8 +635,17 @@ class DownloadEngineTest {
             )
         }
 
-        override suspend fun openAppend(target: DownloadStorageTarget): OutputStream =
-            files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
+        override suspend fun openAppend(target: DownloadStorageTarget): OutputStream {
+            val error = writeError
+            if (error != null) {
+                return object : OutputStream() {
+                    override fun write(b: Int) = throw error
+
+                    override fun write(b: ByteArray, off: Int, len: Int) = throw error
+                }
+            }
+            return files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
+        }
 
         override suspend fun readPrefix(target: DownloadStorageTarget, maxBytes: Int): ByteArray {
             val bytes = files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
@@ -590,8 +793,11 @@ class DownloadEngineTest {
 
     private class FakeHistoryRepository(
         private val failInsert: Boolean = false,
+        private val updateResult: Boolean = true,
+        private val updateError: Throwable? = null,
+        initialItems: List<DownloadedMedia> = emptyList(),
     ) : DownloadHistoryRepository {
-        val items = mutableListOf<DownloadedMedia>()
+        val items = initialItems.toMutableList()
 
         override fun observeAll(): Flow<List<DownloadedMedia>> = flowOf(items)
 
@@ -604,6 +810,8 @@ class DownloadEngineTest {
         }
 
         override suspend fun update(item: DownloadedMedia): Boolean {
+            updateError?.let { throw it }
+            if (!updateResult) return false
             val index = items.indexOfFirst { it.id == item.id }
             if (index < 0) return false
             items[index] = item

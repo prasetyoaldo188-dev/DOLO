@@ -328,7 +328,6 @@
     <string name="download_error_encoding">Server mengirim encoding konten yang tidak didukung.</string>
     <string name="download_error_storage">File tidak dapat disimpan di perangkat.</string>
     <string name="download_error_insufficient_storage">Ruang penyimpanan tidak mencukupi.</string>
-    <string name="download_error_file_too_large">Ukuran file melebihi batas unduhan.</string>
     <string name="download_error_expired_link">Tautan sudah kedaluwarsa atau tidak lagi tersedia. Tempel tautan publik baru.</string>
     <string name="download_needs_action_body">Server meminta akses yang tidak dapat DOLO penuhi. Buka sumber publik atau tempel tautan publik baru, lalu coba lagi.</string>
     <string name="download_error_encryption">URL sumber tidak dapat dibaca dengan aman. Mulai ulang unduhan.</string>

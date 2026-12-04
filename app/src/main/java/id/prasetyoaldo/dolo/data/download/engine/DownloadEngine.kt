@@ -46,7 +46,6 @@ class DownloadEngine(
     private val retryPolicy: DownloadRetryPolicy = DownloadRetryPolicy(),
     private val userAgent: String = "DOLO",
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
-    private val maxDownloadBytes: Long = MAX_DOWNLOAD_BYTES,
 ) : DownloadTaskExecutor {
     override suspend fun execute(taskId: String) {
         val initial = repository.getById(taskId) ?: return
@@ -184,6 +183,12 @@ class DownloadEngine(
                 existingTarget?.let { storage.size(it) } ?: 0L
             } catch (error: IOException) {
                 throw storageFailure(error, "File sementara tidak dapat dibaca.")
+            }
+            if (offset < 0L) {
+                throw DownloadFailure(
+                    error = DownloadError.STORAGE_ERROR,
+                    message = "Ukuran file sementara tidak valid.",
+                )
             }
             if (offset != task.downloadedBytes) {
                 repository.updateProgress(
@@ -337,10 +342,15 @@ class DownloadEngine(
                 resetForRestart(task, existingTarget, "Rentang respons tidak cocok.")
             }
             val rangeEnd = contentRange?.end
-            if (rangeEnd != null && contentLength != null &&
-                contentLength != rangeEnd - offset + 1L
-            ) {
-                resetForRestart(task, existingTarget, "Panjang rentang respons tidak cocok.")
+            if (rangeEnd != null && contentLength != null) {
+                val rangeLength = if (rangeEnd >= offset && rangeEnd - offset != Long.MAX_VALUE) {
+                    rangeEnd - offset + 1L
+                } else {
+                    null
+                }
+                if (rangeLength == null || contentLength != rangeLength) {
+                    resetForRestart(task, existingTarget, "Panjang rentang respons tidak cocok.")
+                }
             }
         } else if (offset > 0L) {
             resetForRestart(task, existingTarget, "Server mengabaikan permintaan lanjutan.")
@@ -351,14 +361,11 @@ class DownloadEngine(
         } else {
             contentLength
         }
-        if (totalBytes != null && totalBytes > maxDownloadBytes) {
-            throw DownloadFailure(
-                error = DownloadError.FILE_TOO_LARGE,
-                message = "Ukuran file melebihi batas unduhan.",
-            )
+        if (totalBytes != null && offset > totalBytes) {
+            resetForRestart(task, existingTarget, "Posisi lanjutan melebihi ukuran file.")
         }
         if (totalBytes != null) {
-            ensureCapacity((totalBytes - offset).coerceAtLeast(0L))
+            ensureCapacity(totalBytes - offset)
         } else {
             ensureCapacity(MIN_UNKNOWN_LENGTH_RESERVE_BYTES)
         }
@@ -412,7 +419,7 @@ class DownloadEngine(
         val etag = response.header("ETag")
         val lastModified = response.header("Last-Modified")
         var downloaded = offset
-        var nextStorageCheckAt = downloaded + STORAGE_RECHECK_BYTES
+        var nextStorageCheckAt = saturatingAdd(downloaded, STORAGE_RECHECK_BYTES)
         var lastPersistAt = currentTimeMillis()
         var lastNotifiedAt = 0L
         var lastStatusCheckAt = currentTimeMillis()
@@ -448,17 +455,16 @@ class DownloadEngine(
                     } catch (error: IOException) {
                         throw storageFailure(error, "File unduhan tidak dapat ditulis.")
                     }
-                    downloaded += read
-                    if (downloaded > maxDownloadBytes) {
-                        throw DownloadFailure(
-                            error = DownloadError.FILE_TOO_LARGE,
-                            message = "Ukuran file melebihi batas unduhan.",
-                        )
+                    downloaded = addDownloadedBytes(downloaded, read)
+                    if (totalBytes != null && downloaded > totalBytes) {
+                        resetForRestart(task, target, "Data unduhan melebihi ukuran file.")
                     }
                     if (downloaded >= nextStorageCheckAt) {
-                        val remaining = totalBytes?.let { (it - downloaded).coerceAtLeast(0L) }
+                        val remaining = totalBytes?.let { total ->
+                            if (downloaded >= total) 0L else total - downloaded
+                        }
                         ensureCapacity(remaining ?: MIN_UNKNOWN_LENGTH_RESERVE_BYTES)
-                        nextStorageCheckAt = downloaded + STORAGE_RECHECK_BYTES
+                        nextStorageCheckAt = saturatingAdd(downloaded, STORAGE_RECHECK_BYTES)
                     }
 
                     val now = currentTimeMillis()
@@ -631,9 +637,20 @@ class DownloadEngine(
             createdAtEpochMillis = completedAtEpochMillis,
         )
         if (historyRepository.getById(task.id) == null) {
-            historyRepository.insert(media)
-        } else {
-            historyRepository.update(media)
+            try {
+                historyRepository.insert(media)
+                return
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (insertError: Exception) {
+                if (!historyRepository.update(media)) {
+                    throw insertError
+                }
+                return
+            }
+        }
+        if (!historyRepository.update(media)) {
+            throw IOException("Riwayat unduhan tidak dapat diperbarui.")
         }
     }
 
@@ -688,8 +705,28 @@ class DownloadEngine(
         repository.getById(task.id)?.let(notifier::notifyFailed)
     }
 
+    private fun addDownloadedBytes(downloaded: Long, read: Int): Long {
+        if (read <= 0 || downloaded > Long.MAX_VALUE - read.toLong()) {
+            throw DownloadFailure(
+                error = DownloadError.STORAGE_ERROR,
+                message = "Ukuran unduhan tidak valid.",
+            )
+        }
+        return downloaded + read.toLong()
+    }
+
+    private fun saturatingAdd(value: Long, delta: Long): Long =
+        if (value > Long.MAX_VALUE - delta) Long.MAX_VALUE else value + delta
+
     private suspend fun ensureCapacity(requiredBytes: Long) {
         if (requiredBytes <= 0L) return
+        if (requiredBytes > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
+            throw DownloadFailure(
+                error = DownloadError.INSUFFICIENT_STORAGE,
+                message = "Ruang penyimpanan tidak mencukupi.",
+            )
+        }
+        val requiredWithMargin = requiredBytes + STORAGE_SAFETY_MARGIN_BYTES
         val available = try {
             storage.availableBytes()
         } catch (error: IOException) {
@@ -698,7 +735,7 @@ class DownloadEngine(
                 message = "Ruang penyimpanan tidak dapat diperiksa.",
             )
         }
-        if (available < requiredBytes + STORAGE_SAFETY_MARGIN_BYTES) {
+        if (available < requiredWithMargin) {
             throw DownloadFailure(
                 error = DownloadError.INSUFFICIENT_STORAGE,
                 message = "Ruang penyimpanan tidak mencukupi.",
@@ -757,7 +794,6 @@ class DownloadEngine(
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 64L * 1024L * 1024L
         const val MIN_UNKNOWN_LENGTH_RESERVE_BYTES = 8L * 1024L * 1024L
-        const val MAX_DOWNLOAD_BYTES = 4L * 1024L * 1024L * 1024L
         val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
     }
 }
