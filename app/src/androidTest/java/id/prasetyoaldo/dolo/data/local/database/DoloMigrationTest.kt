@@ -25,7 +25,7 @@ class DoloMigrationTest {
                     "id, displayName, sourceHost, mediaType, mimeType, contentUri, " +
                     "sizeBytes, createdAtEpochMillis" +
                     ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                arrayOf(
+                arrayOf<Any?>(
                     "history-1",
                     "Lagu lama",
                     "example.com",
@@ -73,7 +73,7 @@ class DoloMigrationTest {
                     "contentType, error, retryCount, createdAtEpochMillis, " +
                     "updatedAtEpochMillis, completedAtEpochMillis" +
                     ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                arrayOf(
+                arrayOf<Any?>(
                     "legacy-running",
                     "video.mp4",
                     "example.com",
