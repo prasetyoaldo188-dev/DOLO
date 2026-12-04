@@ -127,10 +127,13 @@ fun HomeScreen(
         DoloCard {
             OutlinedTextField(
                 value = url,
-                onValueChange = {
-                    url = it.take(MAX_INPUT_LENGTH)
-                    result = null
-                    scraperViewModel.reset()
+                onValueChange = { value ->
+                    val next = value.take(MAX_INPUT_LENGTH)
+                    if (next != url) {
+                        url = next
+                        result = null
+                        scraperViewModel.reset()
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
