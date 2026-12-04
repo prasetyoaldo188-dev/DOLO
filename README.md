@@ -15,7 +15,9 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 6.1 — Security hardening: implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
 - Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak. NAT64 `64:ff9b::/96` divalidasi melalui IPv4 embedded agar alamat publik tetap dapat diakses tanpa membuka SSRF.
 - Phase 7 - Media extractor: implemented. Beranda menampilkan kandidat video, audio, dan gambar dari Open Graph, Twitter Card, HTML, JSON-LD, dan data publik platform. URL divalidasi tanpa koneksi, DRM hanya dideteksi, dan manifest tidak diambil.
+- Platform dengan parser khusus: TikTok, Instagram, YouTube, X, dan Reddit. Facebook dan Pinterest secara eksplisit memakai jalur generik Open Graph/HTML; tidak ada ekstraktor platform kosong yang didaftarkan sebagai didukung.
 - Phase 8 - Download manager: implemented. Media yang eligible dapat diunduh dengan validasi ulang URL/DNS/pengalihan, progres nyata, jeda/lanjutkan/coba lagi/batalkan, notifikasi, penyimpanan MediaStore/SAF, dan riwayat lokal. URL sumber aktif dienkripsi dengan Android Keystore.
+- Pasca-Phase 8 - Repository hardening: implemented pada branch `maintenance/full-repository-hardening`. Kapasitas penyimpanan tidak lagi diabaikan saat pemeriksaan gagal, batas ukuran unduhan dan pemeriksaan kapasitas untuk panjang tidak diketahui ditambahkan, penyimpanan riwayat menjadi bagian dari jalur sukses, status ekstraksi platform tidak lagi menelan error, dan Facebook/Pinterest secara eksplisit memakai jalur generik. Detail: [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md).
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
@@ -47,9 +49,10 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Status: `QUEUED`, `VALIDATING`, `WAITING_FOR_NETWORK`, `DOWNLOADING`, `PAUSED`, `RETRY_WAIT`, `COMPLETED`, `FAILED`, `CANCELLED`, `NEEDS_USER_ACTION`, dan `INSUFFICIENT_STORAGE`, dengan transisi divalidasi satu state machine terpusat.
 - Deduplikasi: URL ternormalisasi + format + jenis media menghasilkan key unik; permintaan identik memakai task yang ada, dan key dilepas setelah selesai atau dibatalkan.
 - Retry: maksimal tiga kali untuk error sementara, status `RETRY_WAIT`, backoff eksponensial 1/2/4 detik dengan batas 30 detik, serta `Retry-After` maksimal 60 detik. Error akses 401/403/tautan hilang dan ketidakcocokan tanda tangan tidak diulang otomatis.
-- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/DOLO/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/DOLO` dan FileProvider. File sementara memakai `.part`. Kapasitas dicek dengan margin 64 MB dan error `ENOSPC` dipetakan ke `INSUFFICIENT_STORAGE`; kegagalan permanen membersihkan file pending.
+- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/DOLO/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/DOLO` dan FileProvider. File sementara memakai `.part`. Kapasitas dicek dengan margin 64 MB untuk panjang yang diketahui maupun tidak diketahui, dan error `ENOSPC` dipetakan ke `INSUFFICIENT_STORAGE`. Jika pemeriksaan kapasitas gagal, unduhan dihentikan dan tidak ditulis. Ukuran unduhan tunggal dibatasi 4 GiB (`FILE_TOO_LARGE`); kegagalan permanen membersihkan file pending dan hasil akhir yang tidak lolos verifikasi ukuran.
 - Tindakan pengguna: tautan kedaluwarsa atau akses yang dibatasi server menjadi `NEEDS_USER_ACTION`; DOLO tidak mengambil kredensial, cookie, atau melewati DRM/paywall.
 - Privasi: URL sumber aktif dienkripsi AES-GCM 256-bit dengan kunci Android Keystore `dolo_download_url_key_v1`. URL dihapus dari basis data setelah selesai atau dibatalkan; URL lengkap tidak ditulis ke log.
+- Riwayat: penyimpanan riwayat adalah bagian dari jalur sukses. Jika riwayat gagal disimpan, unduhan ditandai gagal, file hasil dihapus, dan pengguna dapat mencoba lagi; kegagalan tidak lagi diabaikan diam-diam.
 - Latar belakang: Android 14+ memakai JobScheduler user-initiated data transfer; Android 8-13 memakai foreground service `dataSync` saat diperlukan.
 - Notifikasi: kanal `dolo_downloads`, progres byte, aksi pause/resume/retry/cancel, dan tap untuk membuka layar Unduhan. Izin `POST_NOTIFICATIONS` diminta saat runtime pada Android 13+.
 - Database: Room versi 3 dengan migrasi non-destruktif `MIGRATION_1_2` dan `MIGRATION_2_3`; data lama, `download_history`, dan preferensi tetap dipertahankan.
@@ -275,7 +278,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 10. Memverifikasi identitas APK.
 11. Mengunggah debug APK sebagai artifact.
 
-Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
+Workflow juga menjalankan dependency review pada pull request (gagal untuk kerentanan high), dan workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
 ## Dokumentasi
 
@@ -287,3 +290,4 @@ Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. S
 - [docs/PHASE-6-SCRAPER-ENGINE.md](docs/PHASE-6-SCRAPER-ENGINE.md)
 - [docs/PHASE-7-MEDIA-EXTRACTOR.md](docs/PHASE-7-MEDIA-EXTRACTOR.md)
 - [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md)
+- [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md)
