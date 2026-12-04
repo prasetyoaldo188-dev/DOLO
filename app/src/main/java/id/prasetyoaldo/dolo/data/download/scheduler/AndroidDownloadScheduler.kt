@@ -53,7 +53,6 @@ class AndroidDownloadScheduler(
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setUserInitiated(true)
             .setEstimatedNetworkBytes(estimatedBytes, 0L)
-            .setTransferredNetworkBytes(task.downloadedBytes.coerceAtLeast(0L), 0L)
             .setBackoffCriteria(JobInfo.BACKOFF_POLICY_EXPONENTIAL, 30_000L)
             .setExtras(extras)
             .setPersisted(false)
