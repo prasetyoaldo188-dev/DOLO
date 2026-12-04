@@ -10,7 +10,10 @@ Audit dan perubahan kode dilakukan dari Termux pada perangkat Android. Lingkunga
 - Hasil unit test lokal: **NOT VERIFIED**.
 - Hasil lint lokal: **NOT VERIFIED**.
 - Hasil instrumented test lokal: **NOT VERIFIED**.
-- Hasil CI GitHub Actions: **NOT VERIFIED** sampai workflow benar-benar dijalankan pada branch ini.
+- Hasil CI GitHub Actions: lihat run terbaru pada branch ini; status hanya dianggap lulus jika log CI tersedia.
+- `git diff --check`: bersih.
+- XML `strings.xml` dan `AndroidManifest.xml`: berhasil diparse.
+- YAML workflow dan Dependabot: berhasil diparse dengan PyYAML.
 
 Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini hanya mencatat perubahan kode dan alasan perubahan.
 
@@ -85,13 +88,12 @@ Tidak ada hasil test atau status CI yang diklaim lulus tanpa bukti. Laporan ini 
 
 ### P1 — Rantai pasok dan CI
 
-**Temuan.** Workflow memakai tag mayor yang dapat berubah, tidak ada CodeQL, tidak ada dependency review, dan tidak ada Dependabot.
+**Temuan.** Workflow memakai tag mayor yang dapat berubah, tidak ada CodeQL, dan tidak ada Dependabot.
 
 **Perbaikan.**
 
 - Semua action di `android-ci.yml` dikunci ke commit SHA dengan komentar versi.
 - Checkout memakai `persist-credentials: false`.
-- Ditambahkan job dependency review untuk pull request.
 - Ditambahkan workflow CodeQL untuk Kotlin/Java.
 - Ditambahkan konfigurasi Dependabot untuk Gradle dan GitHub Actions.
 
@@ -121,11 +123,12 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 - Unduhan yang selesai selalu memiliki entri riwayat; jika riwayat gagal, status dan file konsisten sebagai gagal.
 - Halaman Facebook/Pinterest tidak lagi mengklaim ekstraktor platform yang tidak ada.
 - Error aksi unduhan terlihat oleh pengguna.
-- CI memakai action immutable, menjalankan CodeQL dan dependency review, serta menerima pembaruan dependensi otomatis.
+- CI memakai action immutable, menjalankan CodeQL, serta menerima pembaruan dependensi otomatis.
 
 ## Risiko dan batas yang belum ditangani
 
 - Verifikasi build, unit test, lint, dan instrumented test harus dilakukan di lingkungan dengan Android SDK atau melalui CI.
+- Dependency review belum diaktifkan karena repository belum memiliki snapshot dependency graph Gradle. Untuk mengaktifkannya, tambahkan workflow `gradle/actions/dependency-submission` pada push ke `main` dan pull request, lalu tambahkan job dependency review yang menunggu snapshot tersedia.
 - Perubahan perilaku penyimpanan bergantung pada implementasi MediaStore perangkat; verifikasi perangkat Android 10+ dan Android 8-9 tetap diperlukan.
 - Batas 4 GiB adalah kebijakan produk, bukan batas teknis platform. Nilai dapat disesuaikan di `DownloadEngine.MAX_DOWNLOAD_BYTES`.
 - Rekonsiliasi otomatis riwayat untuk data lama tidak ditambahkan karena dapat menghidupkan kembali entri yang sengaja dihapus pengguna. Perbaikan difokuskan pada jalur sukses baru.

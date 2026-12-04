@@ -278,7 +278,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 10. Memverifikasi identitas APK.
 11. Mengunggah debug APK sebagai artifact.
 
-Workflow juga menjalankan dependency review pada pull request (gagal untuk kerentanan high), dan workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
+Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
 
 ## Dokumentasi
 
