@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import id.prasetyoaldo.dolo.R
 import id.prasetyoaldo.dolo.data.download.DownloadCoordinator
@@ -80,6 +81,7 @@ fun DoloApp(
     val stateHolder = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val openChooserLabel = stringResource(R.string.files_open_chooser)
     var pendingDownload by remember { mutableStateOf<MediaCandidate?>(null) }
 
     fun openContent(uriValue: String?, mimeType: String?) {
@@ -90,7 +92,7 @@ fun DoloApp(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.files_open_chooser)))
+            context.startActivity(Intent.createChooser(intent, openChooserLabel))
         } catch (error: ActivityNotFoundException) {
             Toast.makeText(context, R.string.files_open_failed, Toast.LENGTH_SHORT).show()
         } catch (error: SecurityException) {
