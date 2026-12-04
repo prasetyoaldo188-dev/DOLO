@@ -80,7 +80,6 @@ class MediaFormatDetector {
             "video/mp4", "mp4", "mpeg4" -> MediaFormat.MP4
             "video/webm", "webm" -> MediaFormat.WEBM
             "video/quicktime", "mov", "qt" -> MediaFormat.MOV
-            "video/x-m4v", "m4v" -> MediaFormat.M4V
             "application/vnd.apple.mpegurl",
             "application/x-mpegurl",
             "audio/mpegurl",
@@ -90,7 +89,6 @@ class MediaFormatDetector {
 
             "application/dash+xml", "mpd", "dash" -> MediaFormat.DASH
             "audio/mpeg", "audio/mp3", "mp3" -> MediaFormat.MP3
-            "audio/mp4", "audio/x-m4a", "audio/m4a", "m4a" -> MediaFormat.M4A
             "audio/aac", "audio/x-aac", "aac" -> MediaFormat.AAC
             "audio/ogg", "application/ogg", "audio/x-ogg", "ogg", "oga" -> MediaFormat.OGG
             "audio/opus", "audio/x-opus", "opus" -> MediaFormat.OPUS

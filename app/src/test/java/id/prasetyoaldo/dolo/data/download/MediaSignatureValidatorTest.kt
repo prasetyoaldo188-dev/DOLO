@@ -18,10 +18,6 @@ class MediaSignatureValidatorTest {
             MediaSignatureResult.VALID,
             validator.validate(bytes, MediaFormat.MP4, MediaType.VIDEO),
         )
-        assertEquals(
-            MediaSignatureResult.VALID,
-            validator.validate(bytes, MediaFormat.M4A, MediaType.AUDIO),
-        )
     }
 
     @Test

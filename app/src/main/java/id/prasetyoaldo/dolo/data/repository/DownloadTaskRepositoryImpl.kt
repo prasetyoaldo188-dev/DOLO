@@ -1,15 +1,19 @@
 package id.prasetyoaldo.dolo.data.repository
 
+import android.database.sqlite.SQLiteConstraintException
+import id.prasetyoaldo.dolo.data.download.DownloadDeduplicationKey
 import id.prasetyoaldo.dolo.data.download.DownloadFileNameSanitizer
 import id.prasetyoaldo.dolo.data.download.crypto.UrlCipher
 import id.prasetyoaldo.dolo.data.local.database.DownloadTaskDao
 import id.prasetyoaldo.dolo.data.local.database.DownloadTaskEntity
 import id.prasetyoaldo.dolo.domain.model.DownloadError
 import id.prasetyoaldo.dolo.domain.model.DownloadRequest
+import id.prasetyoaldo.dolo.domain.model.DownloadStateMachine
 import id.prasetyoaldo.dolo.domain.model.DownloadStatus
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.model.MediaFormat
 import id.prasetyoaldo.dolo.domain.model.MediaType
+import id.prasetyoaldo.dolo.domain.repository.DownloadCreateResult
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +36,15 @@ class DownloadTaskRepositoryImpl(
         return dao.getById(id)?.toDomain(urlCipher)
     }
 
-    override suspend fun create(request: DownloadRequest): DownloadTask {
+    override suspend fun create(request: DownloadRequest): DownloadTask =
+        createIfAbsent(request).task
+
+    override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult {
+        val dedupKey = DownloadDeduplicationKey.fromRequest(request)
+        dao.findByDedupKey(dedupKey)?.let { existing ->
+            return DownloadCreateResult(existing.toDomain(urlCipher), created = false)
+        }
+
         val now = currentTimeMillis()
         val id = UUID.randomUUID().toString()
         val displayName = DownloadFileNameSanitizer.sanitize(
@@ -43,6 +55,7 @@ class DownloadTaskRepositoryImpl(
         val encrypted = urlCipher.encrypt(request.sourceUrl)
         val entity = DownloadTaskEntity(
             id = id,
+            dedupKey = dedupKey,
             displayName = displayName,
             sourceHost = request.sourceHost?.takeIf { it.isNotBlank() },
             mediaType = request.mediaType,
@@ -65,8 +78,13 @@ class DownloadTaskRepositoryImpl(
             updatedAtEpochMillis = now,
             completedAtEpochMillis = null,
         )
-        dao.insert(entity)
-        return entity.toDomain(urlCipher)
+        return try {
+            dao.insert(entity)
+            DownloadCreateResult(entity.toDomain(urlCipher), created = true)
+        } catch (error: SQLiteConstraintException) {
+            val existing = dao.findByDedupKey(dedupKey) ?: throw error
+            DownloadCreateResult(existing.toDomain(urlCipher), created = false)
+        }
     }
 
     override suspend fun updateProgress(
@@ -101,8 +119,12 @@ class DownloadTaskRepositoryImpl(
     ): Boolean {
         require(id.isNotBlank()) { "ID unduhan tidak boleh kosong." }
         require(retryCount >= 0) { "Jumlah percobaan ulang tidak boleh negatif." }
-        return dao.updateStatus(
+        val current = dao.getById(id) ?: return false
+        val currentStatus = DownloadStatus.fromStorageValue(current.status)
+        if (!DownloadStateMachine.canTransition(currentStatus, status)) return false
+        return dao.transitionStatus(
             id = id,
+            fromStatus = current.status,
             status = status.name,
             error = error?.name,
             retryCount = retryCount,
@@ -142,8 +164,14 @@ class DownloadTaskRepositoryImpl(
         require(destinationUri.isNotBlank()) { "URI tujuan tidak boleh kosong." }
         require(displayName.isNotBlank()) { "Nama unduhan tidak boleh kosong." }
         require(sizeBytes >= 0) { "Ukuran file tidak boleh negatif." }
+        val current = dao.getById(id) ?: return false
+        val currentStatus = DownloadStatus.fromStorageValue(current.status)
+        if (!DownloadStateMachine.canTransition(currentStatus, DownloadStatus.COMPLETED)) {
+            return false
+        }
         return dao.complete(
             id = id,
+            fromStatus = current.status,
             destinationUri = destinationUri,
             displayName = displayName,
             sizeBytes = sizeBytes,

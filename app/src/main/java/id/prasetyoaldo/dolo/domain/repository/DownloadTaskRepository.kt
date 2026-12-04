@@ -6,12 +6,19 @@ import id.prasetyoaldo.dolo.domain.model.DownloadStatus
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import kotlinx.coroutines.flow.Flow
 
+data class DownloadCreateResult(
+    val task: DownloadTask,
+    val created: Boolean,
+)
+
 interface DownloadTaskRepository {
     fun observeAll(): Flow<List<DownloadTask>>
 
     suspend fun getById(id: String): DownloadTask?
 
     suspend fun create(request: DownloadRequest): DownloadTask
+
+    suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult
 
     suspend fun updateProgress(
         id: String,

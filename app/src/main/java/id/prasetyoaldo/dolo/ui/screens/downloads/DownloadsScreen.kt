@@ -233,13 +233,21 @@ private fun DownloadTaskCard(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                if (task.status == DownloadStatus.NEEDS_USER_ACTION) {
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text(
+                        text = stringResource(R.string.download_needs_action_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
-        if (task.status == DownloadStatus.RUNNING || task.status == DownloadStatus.QUEUED) {
+        if (task.status.isActive) {
             Spacer(modifier = Modifier.size(12.dp))
             val progress = task.progressFraction
-            if (progress != null) {
+            if (progress != null && task.status == DownloadStatus.DOWNLOADING) {
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth(),
@@ -278,6 +286,10 @@ private fun DownloadTaskCard(
                     DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
                 }
 
+                task.status.canRetry -> {
+                    DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
+                }
+
                 task.status == DownloadStatus.COMPLETED && !task.destinationUri.isNullOrBlank() -> {
                     DownloadAction(textRes = R.string.download_action_open, onClick = onOpen)
                     DownloadAction(textRes = R.string.download_action_delete, onClick = onDelete)
@@ -307,21 +319,29 @@ private fun DownloadAction(@StringRes textRes: Int, onClick: () -> Unit) {
 
 private fun DownloadFilter.matches(status: DownloadStatus): Boolean = when (this) {
     DownloadFilter.ALL -> true
-    DownloadFilter.ACTIVE -> status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING
+    DownloadFilter.ACTIVE -> status.isActive
     DownloadFilter.PAUSED -> status == DownloadStatus.PAUSED
     DownloadFilter.COMPLETED -> status == DownloadStatus.COMPLETED
-    DownloadFilter.FAILED -> status == DownloadStatus.FAILED
+    DownloadFilter.FAILED -> status == DownloadStatus.FAILED ||
+        status == DownloadStatus.NEEDS_USER_ACTION ||
+        status == DownloadStatus.INSUFFICIENT_STORAGE
+
     DownloadFilter.CANCELLED -> status == DownloadStatus.CANCELLED
 }
 
 @StringRes
 private fun statusLabelRes(status: DownloadStatus): Int = when (status) {
     DownloadStatus.QUEUED -> R.string.download_status_queued
-    DownloadStatus.RUNNING -> R.string.download_status_running
+    DownloadStatus.VALIDATING -> R.string.download_status_validating
+    DownloadStatus.WAITING_FOR_NETWORK -> R.string.download_status_waiting_network
+    DownloadStatus.DOWNLOADING -> R.string.download_status_downloading
+    DownloadStatus.RETRY_WAIT -> R.string.download_status_retry_wait
     DownloadStatus.PAUSED -> R.string.download_status_paused
     DownloadStatus.COMPLETED -> R.string.download_status_completed
     DownloadStatus.FAILED -> R.string.download_status_failed
     DownloadStatus.CANCELLED -> R.string.download_status_cancelled
+    DownloadStatus.NEEDS_USER_ACTION -> R.string.download_status_needs_user_action
+    DownloadStatus.INSUFFICIENT_STORAGE -> R.string.download_status_insufficient_storage
 }
 
 @StringRes
@@ -338,6 +358,8 @@ private fun errorLabelRes(error: DownloadError): Int = when (error) {
     DownloadError.CONTENT_SIGNATURE_MISMATCH -> R.string.download_error_signature
     DownloadError.CONTENT_ENCODING_REJECTED -> R.string.download_error_encoding
     DownloadError.STORAGE_ERROR -> R.string.download_error_storage
+    DownloadError.INSUFFICIENT_STORAGE -> R.string.download_error_insufficient_storage
+    DownloadError.EXPIRED_LINK -> R.string.download_error_expired_link
     DownloadError.ENCRYPTION_ERROR -> R.string.download_error_encryption
     DownloadError.UNSUPPORTED_MANIFEST -> R.string.download_error_manifest
     DownloadError.INTERRUPTED -> R.string.download_error_interrupted
@@ -414,7 +436,7 @@ private fun previewTasks(): List<DownloadTask> = listOf(
         format = MediaFormat.MP4,
         mimeType = "video/mp4",
         sourceUrl = "",
-        status = DownloadStatus.RUNNING,
+        status = DownloadStatus.DOWNLOADING,
         totalBytes = 12_582_912L,
         downloadedBytes = 5_242_880L,
         destinationUri = null,

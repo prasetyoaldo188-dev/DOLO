@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.annotation.RequiresApi
@@ -22,6 +23,14 @@ class AndroidDownloadStorage(
 ) : DownloadStorage {
     private val resolver = context.contentResolver
     private val fileExporter = DownloadFileExporter(context)
+
+    override suspend fun availableBytes(): Long {
+        val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: context.filesDir
+        runCatching { directory.mkdirs() }
+        return runCatching { StatFs(directory.absolutePath).availableBytes }
+            .getOrDefault(0L)
+    }
 
     override suspend fun prepare(
         task: DownloadTask,
@@ -311,9 +320,7 @@ class AndroidDownloadStorage(
             MediaFormat.MP4 -> "video/mp4"
             MediaFormat.WEBM -> "video/webm"
             MediaFormat.MOV -> "video/quicktime"
-            MediaFormat.M4V -> "video/x-m4v"
             MediaFormat.MP3 -> "audio/mpeg"
-            MediaFormat.M4A -> "audio/mp4"
             MediaFormat.AAC -> "audio/aac"
             MediaFormat.OGG -> "audio/ogg"
             MediaFormat.OPUS -> "audio/opus"

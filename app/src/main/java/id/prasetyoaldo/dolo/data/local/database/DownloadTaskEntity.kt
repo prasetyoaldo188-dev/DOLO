@@ -11,12 +11,15 @@ import id.prasetyoaldo.dolo.domain.model.MediaType
     indices = [
         Index(value = ["status"]),
         Index(value = ["createdAtEpochMillis"]),
+        Index(value = ["dedupKey"], unique = true),
     ],
 )
 data class DownloadTaskEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")
     val id: String,
+    @ColumnInfo(name = "dedupKey")
+    val dedupKey: String?,
     @ColumnInfo(name = "displayName")
     val displayName: String,
     @ColumnInfo(name = "sourceHost")

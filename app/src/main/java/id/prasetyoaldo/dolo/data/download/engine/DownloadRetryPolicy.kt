@@ -16,7 +16,9 @@ class DownloadRetryPolicy(
         retryCount: Int,
     ): Boolean {
         if (retryCount >= maxRetries) return false
-        if (httpStatus == 401 || httpStatus == 403 || httpStatus == 404) return false
+        if (httpStatus == 401 || httpStatus == 403 || httpStatus == 404 || httpStatus == 410) {
+            return false
+        }
         if (httpStatus == 408 || httpStatus == 416 || httpStatus == 425 || httpStatus == 429) return true
         if (httpStatus != null && httpStatus in 500..599) return true
         if (error == DownloadError.HTTP_ERROR && httpStatus != null) return false

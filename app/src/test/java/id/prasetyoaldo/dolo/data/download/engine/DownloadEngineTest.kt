@@ -1,0 +1,396 @@
+package id.prasetyoaldo.dolo.data.download.engine
+
+import id.prasetyoaldo.dolo.data.download.http.DownloadHttpResponse
+import id.prasetyoaldo.dolo.data.download.http.DownloadHttpTransport
+import id.prasetyoaldo.dolo.data.download.notification.DownloadNotifier
+import id.prasetyoaldo.dolo.data.download.storage.DownloadStorage
+import id.prasetyoaldo.dolo.data.download.storage.DownloadStorageTarget
+import id.prasetyoaldo.dolo.data.download.storage.StoredDownload
+import id.prasetyoaldo.dolo.domain.model.DownloadError
+import id.prasetyoaldo.dolo.domain.model.DownloadRequest
+import id.prasetyoaldo.dolo.domain.model.DownloadStateMachine
+import id.prasetyoaldo.dolo.domain.model.DownloadStatus
+import id.prasetyoaldo.dolo.domain.model.DownloadTask
+import id.prasetyoaldo.dolo.domain.model.DownloadedMedia
+import id.prasetyoaldo.dolo.domain.model.MediaFormat
+import id.prasetyoaldo.dolo.domain.model.MediaType
+import id.prasetyoaldo.dolo.domain.repository.DownloadCreateResult
+import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
+import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DownloadEngineTest {
+    private val taskId = "task-1"
+    private val sourceUrl = "https://cdn.example.com/video.mp4"
+
+    @Test
+    fun completesValidDownloadAndSavesHistory() = runTest {
+        val bytes = mp4Bytes()
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val history = FakeHistoryRepository()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, bytes, "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.COMPLETED, task.status)
+        assertEquals("content://download/$taskId", task.destinationUri)
+        assertEquals(bytes.size.toLong(), task.downloadedBytes)
+        assertEquals(1, history.items.size)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    @Test
+    fun restrictedResponseRequiresUserAction() = runTest {
+        val repository = FakeTaskRepository(task())
+        val engine = engine(
+            repository = repository,
+            storage = FakeStorage(),
+            history = FakeHistoryRepository(),
+            response = response(403, ByteArray(0), "text/plain"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.NEEDS_USER_ACTION, task.status)
+        assertEquals(DownloadError.ACCESS_RESTRICTED, task.error)
+        assertNull(task.destinationUri)
+    }
+
+    @Test
+    fun insufficientStorageStopsBeforeWriting() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(available = 10L)
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.INSUFFICIENT_STORAGE, task.status)
+        assertEquals(DownloadError.INSUFFICIENT_STORAGE, task.error)
+        assertTrue(storage.prepareCount == 0)
+    }
+
+    @Test
+    fun signatureMismatchDeletesTemporaryArtifact() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, "bukan media".toByteArray(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.CONTENT_SIGNATURE_MISMATCH, task.error)
+        assertNull(task.destinationUri)
+        assertTrue(storage.deletedTargets > 0)
+        assertTrue(storage.files.isEmpty())
+    }
+
+    private fun engine(
+        repository: FakeTaskRepository,
+        storage: FakeStorage,
+        history: FakeHistoryRepository,
+        response: DownloadHttpResponse,
+    ) = DownloadEngine(
+        repository = repository,
+        historyRepository = history,
+        storage = storage,
+        transport = FakeTransport(response),
+        notifier = FakeNotifier(),
+        currentTimeMillis = { 1_000L },
+    )
+
+    private fun task() = DownloadTask(
+        id = taskId,
+        displayName = "video.mp4",
+        sourceHost = "cdn.example.com",
+        mediaType = MediaType.VIDEO,
+        format = MediaFormat.MP4,
+        mimeType = "video/mp4",
+        sourceUrl = sourceUrl,
+        status = DownloadStatus.QUEUED,
+        totalBytes = null,
+        downloadedBytes = 0L,
+        destinationUri = null,
+        partialPath = null,
+        etag = null,
+        lastModified = null,
+        contentType = null,
+        error = null,
+        retryCount = 0,
+        createdAtEpochMillis = 1L,
+        updatedAtEpochMillis = 1L,
+        completedAtEpochMillis = null,
+    )
+
+    private fun response(
+        code: Int,
+        body: ByteArray,
+        contentType: String,
+    ): DownloadHttpResponse {
+        val url = sourceUrl.toHttpUrl()
+        val request = Request.Builder().url(url).build()
+        val response = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(code)
+            .message("test")
+            .body(body.toResponseBody(contentType.toMediaType()))
+            .build()
+        return DownloadHttpResponse(url, response)
+    }
+
+    private fun mp4Bytes(): ByteArray = ByteArray(64).also { bytes ->
+        "ftyp".toByteArray().copyInto(bytes, 4)
+        "isom".toByteArray().copyInto(bytes, 8)
+    }
+
+    private class FakeTransport(
+        private val response: DownloadHttpResponse,
+    ) : DownloadHttpTransport {
+        override suspend fun execute(
+            url: okhttp3.HttpUrl,
+            rangeStart: Long?,
+            userAgent: String,
+        ): DownloadHttpResponse = response
+    }
+
+    private class FakeNotifier : DownloadNotifier {
+        override fun notifyProgress(task: DownloadTask) = Unit
+
+        override fun notifyCompleted(task: DownloadTask) = Unit
+
+        override fun notifyFailed(task: DownloadTask) = Unit
+
+        override fun cancel(taskId: String) = Unit
+    }
+
+    private class FakeStorage(
+        private val available: Long = Long.MAX_VALUE,
+    ) : DownloadStorage {
+        val files = mutableMapOf<String, ByteArrayOutputStream>()
+        var prepareCount = 0
+        var deletedTargets = 0
+
+        override suspend fun availableBytes(): Long = available
+
+        override suspend fun prepare(
+            task: DownloadTask,
+            proposedDisplayName: String?,
+        ): DownloadStorageTarget {
+            prepareCount += 1
+            files.putIfAbsent(task.id, ByteArrayOutputStream())
+            return DownloadStorageTarget(
+                destinationUri = null,
+                partialPath = "mem:${task.id}",
+                displayName = proposedDisplayName ?: task.displayName,
+                existingBytes = 0L,
+            )
+        }
+
+        override suspend fun openAppend(target: DownloadStorageTarget): OutputStream =
+            files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
+
+        override suspend fun readPrefix(target: DownloadStorageTarget, maxBytes: Int): ByteArray {
+            val bytes = files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
+                .toByteArray()
+            return bytes.copyOf(minOf(maxBytes, bytes.size))
+        }
+
+        override suspend fun size(target: DownloadStorageTarget): Long =
+            files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
+                .size()
+                .toLong()
+
+        override suspend fun finalize(
+            target: DownloadStorageTarget,
+            task: DownloadTask,
+            sizeBytes: Long,
+        ): StoredDownload {
+            files.remove(requireNotNull(target.partialPath).removePrefix("mem:"))
+            return StoredDownload(
+                contentUri = "content://download/${task.id}",
+                displayName = target.displayName,
+                sizeBytes = sizeBytes,
+            )
+        }
+
+        override suspend fun delete(target: DownloadStorageTarget) {
+            deletedTargets += 1
+            target.partialPath?.removePrefix("mem:")?.let(files::remove)
+            target.destinationUri?.removePrefix("content://download/")?.let(files::remove)
+        }
+    }
+
+    private class FakeTaskRepository(initial: DownloadTask) : DownloadTaskRepository {
+        val tasks = linkedMapOf(initial.id to initial)
+
+        override fun observeAll(): Flow<List<DownloadTask>> = flowOf(tasks.values.toList())
+
+        override suspend fun getById(id: String): DownloadTask? = tasks[id]
+
+        override suspend fun create(request: DownloadRequest): DownloadTask =
+            error("create tidak dipakai")
+
+        override suspend fun createIfAbsent(request: DownloadRequest): DownloadCreateResult =
+            error("createIfAbsent tidak dipakai")
+
+        override suspend fun updateProgress(
+            id: String,
+            downloadedBytes: Long,
+            totalBytes: Long?,
+            etag: String?,
+            lastModified: String?,
+            contentType: String?,
+            updatedAtEpochMillis: Long,
+        ): Boolean = update(id) {
+            it.copy(
+                downloadedBytes = downloadedBytes,
+                totalBytes = totalBytes,
+                etag = etag,
+                lastModified = lastModified,
+                contentType = contentType,
+                updatedAtEpochMillis = updatedAtEpochMillis,
+            )
+        }
+
+        override suspend fun updateStatus(
+            id: String,
+            status: DownloadStatus,
+            error: DownloadError?,
+            retryCount: Int,
+            updatedAtEpochMillis: Long,
+        ): Boolean {
+            val current = tasks[id] ?: return false
+            if (!DownloadStateMachine.canTransition(current.status, status)) return false
+            tasks[id] = current.copy(
+                status = status,
+                error = error,
+                retryCount = retryCount,
+                updatedAtEpochMillis = updatedAtEpochMillis,
+            )
+            return true
+        }
+
+        override suspend fun updateDestination(
+            id: String,
+            destinationUri: String?,
+            partialPath: String?,
+            displayName: String,
+            updatedAtEpochMillis: Long,
+        ): Boolean = update(id) {
+            it.copy(
+                destinationUri = destinationUri,
+                partialPath = partialPath,
+                displayName = displayName,
+                updatedAtEpochMillis = updatedAtEpochMillis,
+            )
+        }
+
+        override suspend fun complete(
+            id: String,
+            destinationUri: String,
+            displayName: String,
+            sizeBytes: Long,
+            contentType: String?,
+            etag: String?,
+            lastModified: String?,
+            completedAtEpochMillis: Long,
+        ): Boolean {
+            val current = tasks[id] ?: return false
+            if (!DownloadStateMachine.canTransition(current.status, DownloadStatus.COMPLETED)) {
+                return false
+            }
+            tasks[id] = current.copy(
+                status = DownloadStatus.COMPLETED,
+                destinationUri = destinationUri,
+                displayName = displayName,
+                downloadedBytes = sizeBytes,
+                totalBytes = sizeBytes,
+                contentType = contentType,
+                etag = etag,
+                lastModified = lastModified,
+                sourceUrl = "",
+                error = null,
+                completedAtEpochMillis = completedAtEpochMillis,
+                updatedAtEpochMillis = completedAtEpochMillis,
+            )
+            return true
+        }
+
+        override suspend fun clearSourceUrl(id: String, updatedAtEpochMillis: Long): Boolean =
+            update(id) { it.copy(sourceUrl = "", updatedAtEpochMillis = updatedAtEpochMillis) }
+
+        override suspend fun delete(id: String): Boolean = tasks.remove(id) != null
+
+        override suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask> =
+            emptyList()
+
+        override suspend fun clearAll() = tasks.clear()
+
+        private fun update(id: String, block: (DownloadTask) -> DownloadTask): Boolean {
+            val current = tasks[id] ?: return false
+            tasks[id] = block(current)
+            return true
+        }
+    }
+
+    private class FakeHistoryRepository : DownloadHistoryRepository {
+        val items = mutableListOf<DownloadedMedia>()
+
+        override fun observeAll(): Flow<List<DownloadedMedia>> = flowOf(items)
+
+        override suspend fun getById(id: String): DownloadedMedia? =
+            items.firstOrNull { it.id == id }
+
+        override suspend fun insert(item: DownloadedMedia) {
+            items += item
+        }
+
+        override suspend fun update(item: DownloadedMedia): Boolean {
+            val index = items.indexOfFirst { it.id == item.id }
+            if (index < 0) return false
+            items[index] = item
+            return true
+        }
+
+        override suspend fun delete(id: String): Boolean =
+            items.removeAll { it.id == id }
+
+        override suspend fun clear() {
+            items.clear()
+        }
+    }
+}

@@ -36,8 +36,11 @@ object IpSafety {
             first == 172 && second in 16..31 -> false
             first == 192 && second == 0 && third == 0 -> false
             first == 192 && second == 0 && third == 2 -> false
+            first == 192 && second == 31 && third == 196 -> false
+            first == 192 && second == 52 && third == 193 -> false
             first == 192 && second == 88 && third == 99 -> false
             first == 192 && second == 168 -> false
+            first == 192 && second == 175 && third == 48 -> false
             first == 198 && second in 18..19 -> false
             first == 198 && second == 51 && third == 100 -> false
             first == 203 && second == 0 && third == 113 -> false

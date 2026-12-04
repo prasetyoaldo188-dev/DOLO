@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DownloadHistoryEntity::class,
         DownloadTaskEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -64,6 +64,22 @@ abstract class DoloDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE `download_tasks` ADD COLUMN `dedupKey` TEXT",
+                )
+                database.execSQL(
+                    "UPDATE `download_tasks` SET `status` = 'DOWNLOADING' " +
+                        "WHERE `status` = 'RUNNING'",
+                )
+                database.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_download_tasks_dedupKey` " +
+                        "ON `download_tasks` (`dedupKey`)",
+                )
+            }
+        }
+
         fun create(
             context: Context,
             name: String = DATABASE_NAME,
@@ -72,7 +88,7 @@ abstract class DoloDatabase : RoomDatabase() {
             DoloDatabase::class.java,
             name,
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 }

@@ -16,10 +16,14 @@ interface DownloadTaskDao {
 
     @Query(
         "SELECT * FROM download_tasks " +
-            "WHERE status IN ('QUEUED', 'RUNNING') " +
+            "WHERE status IN ('QUEUED', 'VALIDATING', 'WAITING_FOR_NETWORK', " +
+            "'DOWNLOADING', 'RETRY_WAIT') " +
             "ORDER BY createdAtEpochMillis ASC",
     )
     suspend fun getInterrupted(): List<DownloadTaskEntity>
+
+    @Query("SELECT * FROM download_tasks WHERE dedupKey = :dedupKey LIMIT 1")
+    suspend fun findByDedupKey(dedupKey: String): DownloadTaskEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: DownloadTaskEntity)
@@ -50,10 +54,11 @@ interface DownloadTaskDao {
             "error = :error, " +
             "retryCount = :retryCount, " +
             "updatedAtEpochMillis = :updatedAtEpochMillis " +
-            "WHERE id = :id",
+            "WHERE id = :id AND status = :fromStatus",
     )
-    suspend fun updateStatus(
+    suspend fun transitionStatus(
         id: String,
+        fromStatus: String,
         status: String,
         error: String?,
         retryCount: Int,
@@ -88,15 +93,17 @@ interface DownloadTaskDao {
             "lastModified = :lastModified, " +
             "status = 'COMPLETED', " +
             "error = NULL, " +
+            "dedupKey = NULL, " +
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +
             "updatedAtEpochMillis = :completedAtEpochMillis, " +
             "completedAtEpochMillis = :completedAtEpochMillis " +
-            "WHERE id = :id",
+            "WHERE id = :id AND status = :fromStatus",
     )
     suspend fun complete(
         id: String,
+        fromStatus: String,
         destinationUri: String,
         displayName: String,
         sizeBytes: Long,
@@ -108,6 +115,7 @@ interface DownloadTaskDao {
 
     @Query(
         "UPDATE download_tasks SET " +
+            "dedupKey = NULL, " +
             "encryptedSourceUrl = '', " +
             "urlIv = '', " +
             "encryptionVersion = 0, " +

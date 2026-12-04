@@ -44,12 +44,15 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Validasi: HTTPS port 443, hostname valid, tanpa kredensial/IP literal/localhost/.local, DNS publik untuk semua alamat, dan pengalihan manual maksimal lima kali dengan validasi ulang setiap hop.
 - Transfer: OkHttp GET dengan TLS/hostname verification, `Accept-Encoding: identity`, `Range` untuk melanjutkan, validasi `206`/`Content-Range`, ETag/Last-Modified, dan deteksi `200`/`416`.
 - Integritas: Content-Type, Content-Length, Content-Disposition, ekstensi terverifikasi, dan tanda tangan file (ISO BMFF, WebM, MP3, AAC, Ogg, WAV, FLAC, JPEG, PNG, WebP, GIF, AVIF, HEIC).
-- Retry: maksimal tiga kali untuk error sementara, backoff eksponensial 1/2/4 detik dengan batas 30 detik, serta `Retry-After` maksimal 60 detik. Error akses 401/403/404 dan ketidakcocokan tanda tangan tidak diulang otomatis.
-- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/DOLO/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/DOLO` dan FileProvider. File sementara memakai `.part`.
+- Status: `QUEUED`, `VALIDATING`, `WAITING_FOR_NETWORK`, `DOWNLOADING`, `PAUSED`, `RETRY_WAIT`, `COMPLETED`, `FAILED`, `CANCELLED`, `NEEDS_USER_ACTION`, dan `INSUFFICIENT_STORAGE`, dengan transisi divalidasi satu state machine terpusat.
+- Deduplikasi: URL ternormalisasi + format + jenis media menghasilkan key unik; permintaan identik memakai task yang ada, dan key dilepas setelah selesai atau dibatalkan.
+- Retry: maksimal tiga kali untuk error sementara, status `RETRY_WAIT`, backoff eksponensial 1/2/4 detik dengan batas 30 detik, serta `Retry-After` maksimal 60 detik. Error akses 401/403/tautan hilang dan ketidakcocokan tanda tangan tidak diulang otomatis.
+- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/DOLO/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/DOLO` dan FileProvider. File sementara memakai `.part`. Kapasitas dicek dengan margin 64 MB dan error `ENOSPC` dipetakan ke `INSUFFICIENT_STORAGE`; kegagalan permanen membersihkan file pending.
+- Tindakan pengguna: tautan kedaluwarsa atau akses yang dibatasi server menjadi `NEEDS_USER_ACTION`; DOLO tidak mengambil kredensial, cookie, atau melewati DRM/paywall.
 - Privasi: URL sumber aktif dienkripsi AES-GCM 256-bit dengan kunci Android Keystore `dolo_download_url_key_v1`. URL dihapus dari basis data setelah selesai atau dibatalkan; URL lengkap tidak ditulis ke log.
 - Latar belakang: Android 14+ memakai JobScheduler user-initiated data transfer; Android 8-13 memakai foreground service `dataSync` saat diperlukan.
 - Notifikasi: kanal `dolo_downloads`, progres byte, aksi pause/resume/retry/cancel, dan tap untuk membuka layar Unduhan. Izin `POST_NOTIFICATIONS` diminta saat runtime pada Android 13+.
-- Database: Room versi 2 dengan migrasi non-destruktif `MIGRATION_1_2`; tabel `download_history` dan preferensi tetap dipertahankan.
+- Database: Room versi 3 dengan migrasi non-destruktif `MIGRATION_1_2` dan `MIGRATION_2_3`; data lama, `download_history`, dan preferensi tetap dipertahankan.
 
 Batas yang disengaja: tidak ada backend, akun, cloud, telemetry, proxy, cookie extraction, DRM bypass, paywall/CAPTCHA/anti-bot bypass, atau penggabungan HLS/DASH. Unduhan langsung hanya untuk referensi media tunggal yang lolos validasi.
 
@@ -264,8 +267,8 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, scraper security, metadata parser, media extractor, download validator/retry/content-range, repository unduhan, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
-6. Mengompilasi instrumented test tanpa menjalankannya di emulator.
+5. Menjalankan unit test, termasuk test Room/migrasi, state machine, deduplikasi, network status, HTTP, URL detection, scraper security, metadata parser, media extractor, download validator/retry/content-range, engine unduhan, repository unduhan, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
+6. Menjalankan instrumented test pada emulator Android CI, termasuk UI Compose dan enkripsi Android Keystore.
 7. Mengunggah schema Room sebagai artifact.
 8. Menjalankan lint.
 9. Membuat debug APK.

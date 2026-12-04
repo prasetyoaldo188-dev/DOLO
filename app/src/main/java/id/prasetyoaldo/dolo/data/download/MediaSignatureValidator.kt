@@ -25,9 +25,7 @@ class MediaSignatureValidator {
 
         val valid = when (format) {
             MediaFormat.MP4,
-            MediaFormat.MOV,
-            MediaFormat.M4V,
-            MediaFormat.M4A -> isIsoBaseMedia(prefix)
+            MediaFormat.MOV -> isIsoBaseMedia(prefix)
 
             MediaFormat.AVIF -> isIsoBaseMedia(prefix) && hasIsoBrand(prefix, AVIF_BRANDS)
             MediaFormat.HEIC -> isIsoBaseMedia(prefix) && hasIsoBrand(prefix, HEIC_BRANDS)

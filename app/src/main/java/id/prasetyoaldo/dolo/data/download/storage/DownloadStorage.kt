@@ -17,6 +17,8 @@ data class StoredDownload(
 )
 
 interface DownloadStorage {
+    suspend fun availableBytes(): Long
+
     suspend fun prepare(
         task: DownloadTask,
         proposedDisplayName: String?,

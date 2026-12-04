@@ -13,6 +13,8 @@ enum class DownloadError {
     CONTENT_SIGNATURE_MISMATCH,
     CONTENT_ENCODING_REJECTED,
     STORAGE_ERROR,
+    INSUFFICIENT_STORAGE,
+    EXPIRED_LINK,
     ENCRYPTION_ERROR,
     UNSUPPORTED_MANIFEST,
     INTERRUPTED,
@@ -23,8 +25,8 @@ enum class DownloadError {
         get() = this == NETWORK_UNAVAILABLE ||
             this == TIMEOUT ||
             this == HTTP_ERROR ||
-            this == INTERRUPTED ||
-            this == STORAGE_ERROR
+            this == STORAGE_ERROR ||
+            this == INTERRUPTED
 
     companion object {
         fun fromStorageValue(value: String?): DownloadError? =

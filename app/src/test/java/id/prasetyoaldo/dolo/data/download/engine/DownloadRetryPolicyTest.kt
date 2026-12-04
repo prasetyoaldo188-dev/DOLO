@@ -27,6 +27,9 @@ class DownloadRetryPolicyTest {
         assertFalse(policy.shouldRetry(DownloadError.HTTP_ERROR, 400, 0))
         assertFalse(policy.shouldRetry(DownloadError.CONTENT_SIGNATURE_MISMATCH, null, 0))
         assertFalse(policy.shouldRetry(DownloadError.UNSAFE_URL, null, 0))
+        assertFalse(policy.shouldRetry(DownloadError.ACCESS_RESTRICTED, null, 0))
+        assertFalse(policy.shouldRetry(DownloadError.EXPIRED_LINK, 410, 0))
+        assertFalse(policy.shouldRetry(DownloadError.INSUFFICIENT_STORAGE, null, 0))
     }
 
     @Test

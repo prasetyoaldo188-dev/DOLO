@@ -83,13 +83,13 @@ class DownloadNotificationManager(
             .setGroup(GROUP_KEY)
 
         when {
-            task.status == DownloadStatus.RUNNING && task.totalBytes != null -> {
+            task.status == DownloadStatus.DOWNLOADING && task.totalBytes != null -> {
                 val max = 100
                 val progress = ((task.progressFraction ?: 0f) * max).toInt()
                 builder.setProgress(max, progress, false)
             }
 
-            task.status == DownloadStatus.RUNNING -> builder.setProgress(0, 0, true)
+            task.status == DownloadStatus.DOWNLOADING -> builder.setProgress(0, 0, true)
             else -> builder.setProgress(0, 0, false)
         }
 
@@ -126,7 +126,10 @@ class DownloadNotificationManager(
 
     private fun statusText(task: DownloadTask): String = when (task.status) {
         DownloadStatus.QUEUED -> context.getString(R.string.download_status_queued)
-        DownloadStatus.RUNNING -> {
+        DownloadStatus.VALIDATING -> context.getString(R.string.download_status_validating)
+        DownloadStatus.WAITING_FOR_NETWORK -> context.getString(R.string.download_status_waiting_network)
+        DownloadStatus.RETRY_WAIT -> context.getString(R.string.download_status_retry_wait)
+        DownloadStatus.DOWNLOADING -> {
             val totalBytes = task.totalBytes
             if (totalBytes != null) {
                 context.getString(
@@ -143,6 +146,13 @@ class DownloadNotificationManager(
         DownloadStatus.COMPLETED -> context.getString(R.string.download_status_completed)
         DownloadStatus.FAILED -> context.getString(R.string.download_status_failed)
         DownloadStatus.CANCELLED -> context.getString(R.string.download_status_cancelled)
+        DownloadStatus.NEEDS_USER_ACTION -> context.getString(
+            R.string.download_status_needs_user_action,
+        )
+
+        DownloadStatus.INSUFFICIENT_STORAGE -> context.getString(
+            R.string.download_status_insufficient_storage,
+        )
     }
 
     private fun openDownloadsIntent(taskId: String): PendingIntent {

@@ -11,6 +11,7 @@ import id.prasetyoaldo.dolo.domain.model.DownloadStatus
 import id.prasetyoaldo.dolo.domain.model.MediaFormat
 import id.prasetyoaldo.dolo.domain.model.MediaType
 import java.util.Base64
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -60,8 +61,68 @@ class DownloadTaskRepositoryTest {
     }
 
     @Test
+    fun duplicateCreateReturnsExistingTask() = runTest {
+        val first = repository.create(request())
+        val second = repository.create(request())
+
+        assertEquals(first.id, second.id)
+        assertEquals(1, repository.observeAll().first().size)
+    }
+
+    @Test
+    fun completedTaskAllowsSameRequestAgain() = runTest {
+        val first = repository.create(request())
+        repository.updateStatus(
+            id = first.id,
+            status = DownloadStatus.DOWNLOADING,
+            error = null,
+            retryCount = 0,
+            updatedAtEpochMillis = 2L,
+        )
+        repository.complete(
+            id = first.id,
+            destinationUri = "content://media/external/downloads/1",
+            displayName = first.displayName,
+            sizeBytes = 10L,
+            contentType = "video/mp4",
+            etag = null,
+            lastModified = null,
+            completedAtEpochMillis = 3L,
+        )
+
+        val second = repository.create(request())
+
+        assertFalse(first.id == second.id)
+    }
+
+    @Test
+    fun invalidTransitionIsRejected() = runTest {
+        val task = repository.create(request())
+
+        val updated = repository.updateStatus(
+            id = task.id,
+            status = DownloadStatus.COMPLETED,
+            error = null,
+            retryCount = 0,
+            updatedAtEpochMillis = 4L,
+        )
+
+        assertFalse(updated)
+        assertEquals(DownloadStatus.QUEUED, repository.getById(task.id)?.status)
+    }
+
+    @Test
     fun completeClearsSourceUrlAndStoresDestination() = runTest {
         val task = repository.create(request())
+        assertTrue(
+            repository.updateStatus(
+                id = task.id,
+                status = DownloadStatus.DOWNLOADING,
+                error = null,
+                retryCount = 0,
+                updatedAtEpochMillis = 5L,
+            ),
+        )
 
         val completed = repository.complete(
             id = task.id,
@@ -85,12 +146,12 @@ class DownloadTaskRepositoryTest {
     }
 
     @Test
-    fun recoverInterruptedReturnsQueuedAndRunningTasks() = runTest {
+    fun recoverInterruptedReturnsQueuedAndDownloadingTasks() = runTest {
         val queued = repository.create(request())
-        val running = repository.create(request())
+        val downloading = repository.create(request(url = "https://cdn.example.com/audio.mp3"))
         repository.updateStatus(
-            id = running.id,
-            status = DownloadStatus.RUNNING,
+            id = downloading.id,
+            status = DownloadStatus.DOWNLOADING,
             error = null,
             retryCount = 0,
             updatedAtEpochMillis = 10L,
@@ -98,7 +159,7 @@ class DownloadTaskRepositoryTest {
 
         val recovered = repository.recoverInterrupted(updatedAtEpochMillis = 20L)
 
-        assertEquals(setOf(queued.id, running.id), recovered.map { it.id }.toSet())
+        assertEquals(setOf(queued.id, downloading.id), recovered.map { it.id }.toSet())
     }
 
     @Test
@@ -125,8 +186,10 @@ class DownloadTaskRepositoryTest {
         assertNull(repository.getById(task.id))
     }
 
-    private fun request() = DownloadRequest(
-        sourceUrl = "https://cdn.example.com/video.mp4?token=abc",
+    private fun request(
+        url: String = "https://cdn.example.com/video.mp4?token=abc",
+    ) = DownloadRequest(
+        sourceUrl = url,
         displayName = "Video Contoh",
         sourceHost = "cdn.example.com",
         mediaType = MediaType.VIDEO,

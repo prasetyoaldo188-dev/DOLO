@@ -35,8 +35,8 @@ class DownloadTaskTest {
         assertTrue(DownloadStatus.COMPLETED.isTerminal)
         assertTrue(DownloadStatus.FAILED.isTerminal)
         assertTrue(DownloadStatus.CANCELLED.isTerminal)
-        assertFalse(DownloadStatus.RUNNING.isTerminal)
-        assertTrue(DownloadStatus.RUNNING.canPause)
+        assertFalse(DownloadStatus.DOWNLOADING.isTerminal)
+        assertTrue(DownloadStatus.DOWNLOADING.canPause)
         assertTrue(DownloadStatus.PAUSED.canResume)
         assertTrue(DownloadStatus.FAILED.canRetry)
     }
@@ -53,7 +53,7 @@ class DownloadTaskTest {
         format = MediaFormat.MP4,
         mimeType = "video/mp4",
         sourceUrl = sourceUrl,
-        status = DownloadStatus.RUNNING,
+        status = DownloadStatus.DOWNLOADING,
         totalBytes = totalBytes,
         downloadedBytes = downloadedBytes,
         destinationUri = null,

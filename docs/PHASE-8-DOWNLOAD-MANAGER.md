@@ -4,7 +4,7 @@
 
 Implemented. Phase 8 menambahkan pengelolaan unduhan lokal yang persisten untuk kandidat media Phase 7. Implementasi mencakup validasi ulang jaringan, transfer HTTPS dengan resume, retry terbatas, penyimpanan MediaStore/SAF, notifikasi, Room migration, dan UI Unduhan/File Saya yang memakai data nyata.
 
-Verifikasi otomatis dilakukan melalui GitHub Actions: unit test, kompilasi instrumented test, lint, dan build debug APK. Pengujian pada perangkat/emulator tidak dijalankan dari lingkungan pengembangan ini karena Android SDK tidak tersedia secara lokal.
+Verifikasi otomatis dilakukan melalui GitHub Actions: unit test, lint, build debug APK, dan instrumented test pada emulator Android. Lingkungan pengembangan lokal tidak memiliki Android SDK, sehingga verifikasi perangkat dilakukan sepenuhnya di CI.
 
 ## Ruang lingkup
 
@@ -15,7 +15,10 @@ Yang didukung:
 - Notifikasi progres dan aksi unduhan.
 - Riwayat file selesai di layar File Saya.
 - Ekspor file melalui Storage Access Framework.
-- Migrasi Room non-destruktif dari versi 1 ke versi 2.
+- Migrasi Room non-destruktif dari versi 1 ke versi 2 dan versi 2 ke versi 3.
+- Pencegahan duplikat atomik berdasarkan URL ternormalisasi, format, dan jenis media.
+- Deteksi kapasitas penyimpanan sebelum dan selama transfer.
+- Status `NEEDS_USER_ACTION` untuk tautan kedaluwarsa atau akses yang dibatasi server.
 
 Yang sengaja tidak didukung:
 
@@ -29,12 +32,13 @@ Yang sengaja tidak didukung:
 
 ### Domain
 
-- `DownloadStatus` — `QUEUED`, `RUNNING`, `PAUSED`, `COMPLETED`, `FAILED`, `CANCELLED`.
+- `DownloadStatus` — `QUEUED`, `VALIDATING`, `WAITING_FOR_NETWORK`, `DOWNLOADING`, `PAUSED`, `RETRY_WAIT`, `COMPLETED`, `FAILED`, `CANCELLED`, `NEEDS_USER_ACTION`, `INSUFFICIENT_STORAGE`.
+- `DownloadStateMachine` — satu-satunya aturan transisi status yang sah; transisi ilegal ditolak sebelum ditulis ke Room.
 - `DownloadError` — error yang dapat ditampilkan dan dipetakan ke kebijakan retry.
 - `DownloadTask` — state unduhan yang dipakai UI dan engine.
 - `DownloadRequest` — permintaan unduhan tervalidasi dari kandidat media.
 - `DownloadEligibility` — aturan eligibility dan pembentukan request.
-- `DownloadTaskRepository` — kontrak persistence/queue.
+- `DownloadTaskRepository` — kontrak persistence/queue, termasuk `createIfAbsent` untuk deduplikasi atomik.
 
 ### Data
 
@@ -45,7 +49,7 @@ Yang sengaja tidak didukung:
 - `DownloadContentValidator` / `MediaSignatureValidator` — validasi tipe dan isi file.
 - `DownloadRetryPolicy` — retry terbatas dan backoff.
 - `DownloadStorage` / `AndroidDownloadStorage` — MediaStore dan penyimpanan aplikasi.
-- `DownloadCoordinator` — antrean aktif, kontrol pause/resume/retry/cancel/delete, recovery.
+- `DownloadCoordinator` — antrean aktif, kontrol pause/resume/retry/cancel/delete, recovery, dan penggunaan ulang task yang sudah ada.
 - `DownloadScheduler` — JobScheduler user-initiated (Android 14+) atau foreground service `dataSync` (Android 8-13).
 - `DownloadNotifier` / `DownloadNotificationManager` — notifikasi progres dan aksi.
 - `KeystoreUrlCipher` — enkripsi URL sumber dengan Android Keystore.
@@ -61,18 +65,19 @@ Yang sengaja tidak didukung:
 
 1. Pengguna menekan Unduh pada kandidat media.
 2. `DownloadEligibility` menolak manifest, DRM, preview video, tipe tidak dikenal, dan URL tidak aman.
-3. `DownloadRequest` dibuat dan URL sumber dienkripsi sebelum disimpan ke Room.
-4. Scheduler menjadwalkan pekerjaan:
+3. `DownloadRequest` dibuat, deduplication key dihitung dari URL tanpa fragment, format, dan jenis media, lalu URL sumber dienkripsi sebelum disimpan ke Room.
+4. Jika task dengan key yang sama masih aktif, dijeda, atau dapat dicoba lagi, task tersebut dipakai ulang; insert baru hanya terjadi setelah task lama selesai atau dibatalkan.
+5. Scheduler menjadwalkan pekerjaan:
    - Android 14+ — `JobScheduler` dengan `setUserInitiated(true)`, network constraint, dan estimasi byte.
    - Android 8-13 — foreground service `dataSync`.
-5. Engine membaca task, memvalidasi URL awal, dan melakukan DNS lookup melalui resolver yang sama dengan koneksi OkHttp.
-6. Setiap redirect divalidasi ulang; maksimal lima hop; tidak ada downgrade ke HTTP atau alamat lokal.
-7. Engine mengirim GET dengan `Range` jika ada file sementara.
-8. Respons divalidasi: status, `Content-Type`, `Content-Encoding`, `Content-Length`, `Content-Range`, ETag/Last-Modified.
-9. Byte ditulis ke file sementara/pending; progres disimpan berkala dan notifikasi diperbarui.
-10. Setelah selesai, ukuran dan signature file divalidasi.
-11. File difinalisasi ke MediaStore atau penyimpanan aplikasi.
-12. Riwayat lokal dibuat, URL sumber dihapus dari task, dan notifikasi selesai ditampilkan.
+6. Engine membaca task, memvalidasi URL awal, dan melakukan DNS lookup melalui resolver yang sama dengan koneksi OkHttp.
+7. Setiap redirect divalidasi ulang; maksimal lima hop; tidak ada downgrade ke HTTP atau alamat lokal.
+8. Engine memeriksa kapasitas penyimpanan jika ukuran total diketahui, lalu mengirim GET dengan `Range` jika ada file sementara.
+9. Respons divalidasi: status, `Content-Type`, `Content-Encoding`, `Content-Length`, `Content-Range`, ETag/Last-Modified.
+10. Byte ditulis ke file sementara/pending; progres disimpan berkala, kapasitas diperiksa ulang, dan notifikasi diperbarui.
+11. Setelah selesai, ukuran dan signature file divalidasi.
+12. File difinalisasi ke MediaStore atau penyimpanan aplikasi.
+13. Riwayat lokal dibuat, URL sumber dihapus dari task, dan notifikasi selesai ditampilkan.
 
 ## Keamanan
 
@@ -118,9 +123,11 @@ Yang sengaja tidak didukung:
 - `416` memicu penghapusan file sementara dan restart.
 - Perubahan ETag, Last-Modified, atau total ukuran memicu restart.
 - Retry maksimal tiga kali untuk error sementara.
+- Saat menunggu retry, status menjadi `RETRY_WAIT`; partial file dipertahankan.
 - Backoff eksponensial 1/2/4 detik, dibatasi 30 detik.
 - `Retry-After` dihormati hingga 60 detik.
-- 401/403/404 dan ketidakcocokan signature tidak diulang otomatis.
+- 401/403 dan tautan kedaluwarsa/tidak ditemukan tidak diulang otomatis; status menjadi `NEEDS_USER_ACTION`.
+- Ketidakcocokan signature, kegagalan penyimpanan permanen, dan ruang tidak cukup tidak diulang otomatis; artefak sementara dihapus.
 
 ## Penyimpanan
 
@@ -136,6 +143,21 @@ Yang sengaja tidak didukung:
 - File sementara di `.partial`.
 - File final dibagikan melalui FileProvider `applicationId.fileprovider`.
 - Ekspor memakai Storage Access Framework.
+
+### Kapasitas
+
+- Ukuran total dari server dibandingkan dengan ruang tersedia sebelum menulis.
+- Margin aman 64 MB disisihkan untuk metadata dan operasi filesystem.
+- Kapasitas diperiksa ulang setiap 8 MB selama transfer.
+- `ENOSPC`/`No space left on device` dipetakan ke `INSUFFICIENT_STORAGE`.
+- Jika server tidak memberi ukuran total, DOLO tidak mengarang estimasi.
+
+### Pembersihan kegagalan
+
+- Kegagalan permanen menghapus file sementara atau MediaStore pending.
+- Destination dan progres di-reset agar tidak ada URI yang menunjuk file terhapus.
+- Pause, `RETRY_WAIT`, dan kegagalan sementara mempertahankan partial untuk resume.
+- Cancel dan delete selalu membersihkan artefak serta URL sumber.
 
 ### Nama file
 
@@ -156,13 +178,12 @@ Yang sengaja tidak didukung:
 
 ## Room migration
 
-Database `dolo_local.db` naik dari versi 1 ke versi 2.
+Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
 
-- Tabel baru: `download_tasks`.
-- Indeks: `status`, `createdAtEpochMillis`.
-- Tabel `download_history` dan preferensi tidak diubah.
-- `MIGRATION_1_2` membuat tabel dan indeks tanpa menghapus data lama.
-- Schema Room diekspor ke `app/schemas` dan diunggah sebagai artifact CI.
+- `MIGRATION_1_2` membuat `download_tasks` tanpa menghapus data lama.
+- `MIGRATION_2_3` menambahkan kolom nullable `dedupKey`, indeks unik, dan menormalkan status lama `RUNNING` menjadi `DOWNLOADING`.
+- Task lama tetap dapat dipulihkan; `dedupKey` null tidak menghalangi migrasi.
+- Schema Room v1, v2, dan v3 diekspor ke `app/schemas` dan diunggah sebagai artifact CI.
 
 ## Error yang ditampilkan
 
@@ -174,7 +195,8 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2.
 - HTTP/akses dibatasi.
 - Content-Type/encoding ditolak.
 - Signature tidak cocok.
-- Penyimpanan gagal.
+- Penyimpanan gagal atau ruang tidak cukup.
+- Tautan kedaluwarsa/tidak tersedia; pengguna perlu membuka sumber publik atau menempel tautan baru.
 - Enkripsi gagal.
 - Manifest tidak didukung.
 - Unduhan terhenti.
@@ -183,11 +205,12 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2.
 
 - Android 15/16 membatasi foreground service `dataSync`; karena itu Android 14+ memakai JobScheduler user-initiated.
 - JobScheduler tetap tunduk pada kuota sistem; unduhan besar bisa dijeda oleh sistem.
-- Proses yang dimatikan paksa dapat meninggalkan task `QUEUED`/`RUNNING`; task tersebut dipulihkan saat aplikasi dibuka kembali.
+- Job user-initiated tidak dipaksakan menjadi persisted karena aturan reboot Android. Setelah reboot, unduhan yang belum selesai dipulihkan saat aplikasi dibuka kembali, bukan dijamin berjalan di latar belakang tanpa membuka aplikasi.
+- Proses yang dimatikan paksa dapat meninggalkan task aktif; task tersebut dikembalikan ke `QUEUED` saat aplikasi dibuka.
 - File yang gagal dapat di-retry selama URL sumber masih tersedia.
-- URL bertanda tangan yang kedaluwarsa akan gagal dan harus diambil ulang dari metadata.
+- URL bertanda tangan yang kedaluwarsa menjadi `NEEDS_USER_ACTION` dan harus diambil ulang dari metadata atau tautan publik baru.
 - Tidak ada jaminan unduhan berhasil untuk semua platform; server dapat membatasi akses, mengubah URL, atau memakai DRM.
-- Instrumented test hanya dikompilasi di CI, tidak dijalankan pada emulator.
+- Instrumented test dijalankan pada emulator CI; pengujian perangkat fisik tetap diperlukan untuk perilaku OEM, MediaStore, dan pembatasan baterai tertentu.
 
 ## Verifikasi yang disarankan
 
@@ -199,3 +222,5 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2.
 6. Uji penolakan HTTP, IP literal, redirect ke HTTP, HTML, signature mismatch, dan URL kedaluwarsa.
 7. Uji penolakan izin notifikasi dan pastikan unduhan tetap berjalan.
 8. Uji process death saat unduhan berjalan, lalu buka aplikasi dan verifikasi recovery.
+9. Uji kapasitas penuh dan pastikan status menjadi `INSUFFICIENT_STORAGE` serta tidak ada file pending tertinggal.
+10. Uji dua permintaan identik dan pastikan hanya satu task yang dibuat.

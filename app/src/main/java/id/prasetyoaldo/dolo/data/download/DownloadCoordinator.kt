@@ -36,7 +36,16 @@ class DownloadCoordinator(
     private val downloadSlots = Semaphore(MAX_CONCURRENT_DOWNLOADS)
 
     suspend fun start(request: DownloadRequest): DownloadTask {
-        val task = repository.create(request)
+        val creation = repository.createIfAbsent(request)
+        val task = creation.task
+        if (!creation.created) {
+            when {
+                task.status.canResume -> resume(task.id)
+                task.status.canRetry -> retry(task.id)
+                else -> repository.getById(task.id)?.let(notifier::notifyProgress)
+            }
+            return repository.getById(task.id) ?: task
+        }
         if (!scheduleSafely(task)) {
             failScheduling(task)
             throw DownloadFailure(
@@ -124,10 +133,10 @@ class DownloadCoordinator(
 
     suspend fun retry(taskId: String) {
         val task = repository.getById(taskId) ?: return
-        if (task.status != DownloadStatus.FAILED) return
+        if (!task.status.canRetry) return
         jobs.remove(taskId)?.cancelAndJoin()
         val latest = repository.getById(taskId) ?: return
-        if (latest.status != DownloadStatus.FAILED) return
+        if (!latest.status.canRetry) return
         if (latest.sourceUrl.isBlank()) return
         repository.updateStatus(
             id = taskId,
