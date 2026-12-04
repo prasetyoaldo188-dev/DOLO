@@ -46,6 +46,13 @@ jobs:
       - name: Compile instrumented tests
         run: ./gradlew --no-daemon assembleDebugAndroidTest
 
+      - name: Export Room schema
+        run: |
+          SCHEMA=app/schemas/id.prasetyoaldo.dolo.data.local.database.DoloDatabase/3.json
+          if [ ! -f "$SCHEMA" ]; then
+            ./gradlew --no-daemon :app:kspDebugKotlin --rerun-tasks
+          fi
+
       - name: Upload Room schema
         uses: actions/upload-artifact@v7
         with:
