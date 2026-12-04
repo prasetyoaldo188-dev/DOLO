@@ -93,7 +93,7 @@ class DownloadNotificationInstrumentedTest {
         )
 
         val completed = manager.foregroundNotification(task(DownloadStatus.COMPLETED))
-        assertTrue(completed.actions.isEmpty())
+        assertTrue(completed.actions.isNullOrEmpty())
     }
 
     @Test
