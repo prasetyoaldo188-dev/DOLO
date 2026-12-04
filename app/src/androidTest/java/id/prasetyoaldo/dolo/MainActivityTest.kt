@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,6 +38,13 @@ class MainActivityTest {
             .onNodeWithTag("home-analyze-button")
             .assertIsEnabled()
             .performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule
+                .onAllNodesWithText("Tautan pendek dikenali")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
 
         composeTestRule
             .onNodeWithText("Tautan pendek dikenali")
