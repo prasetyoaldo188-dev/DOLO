@@ -134,7 +134,7 @@ class DoloDatabaseTest {
                     "contentType, error, retryCount, createdAtEpochMillis, " +
                     "updatedAtEpochMillis, completedAtEpochMillis" +
                     ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                arrayOf(
+                arrayOf<Any?>(
                     "legacy-running",
                     "video.mp4",
                     "example.com",
