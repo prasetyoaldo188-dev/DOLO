@@ -24,12 +24,18 @@ class AndroidDownloadStorage(
     private val resolver = context.contentResolver
     private val fileExporter = DownloadFileExporter(context)
 
+    @Suppress("DEPRECATION")
     override suspend fun availableBytes(): Long {
-        val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?: context.filesDir
-        runCatching { directory.mkdirs() }
-        return runCatching { StatFs(directory.absolutePath).availableBytes }
-            .getOrDefault(0L)
+        val directory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Environment.getExternalStorageDirectory()
+        } else {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        }
+        return try {
+            StatFs(directory.absolutePath).availableBytes
+        } catch (error: RuntimeException) {
+            throw IOException("Ruang penyimpanan tidak dapat diperiksa.", error)
+        }
     }
 
     override suspend fun prepare(
@@ -164,6 +170,11 @@ class AndroidDownloadStorage(
             runCatching { resolver.delete(uri, null, null) }
             throw IOException("Tidak dapat menyelesaikan file unduhan.")
         }
+        val finalSize = querySize(uri)
+        if (finalSize != null && finalSize > 0L && finalSize != sizeBytes) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
+        }
         return StoredDownload(
             contentUri = uri.toString(),
             displayName = target.displayName,
@@ -219,11 +230,21 @@ class AndroidDownloadStorage(
         val directory = downloadDirectory()
         runCatching { directory.mkdirs() }
         val finalFile = uniqueFile(directory, target.displayName)
-        if (!partial.renameTo(finalFile)) {
-            partial.inputStream().use { input ->
-                finalFile.outputStream().use { output -> input.copyTo(output) }
+        try {
+            if (!partial.renameTo(finalFile)) {
+                partial.inputStream().use { input ->
+                    finalFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                runCatching { partial.delete() }
             }
-            runCatching { partial.delete() }
+        } catch (error: IOException) {
+            runCatching { finalFile.delete() }
+            throw error
+        }
+        val finalSize = finalFile.length()
+        if (finalSize <= 0L || finalSize != sizeBytes) {
+            runCatching { finalFile.delete() }
+            throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
         }
         val uri = FileProvider.getUriForFile(
             context,
@@ -233,7 +254,7 @@ class AndroidDownloadStorage(
         return StoredDownload(
             contentUri = uri.toString(),
             displayName = finalFile.name,
-            sizeBytes = sizeBytes.coerceAtLeast(finalFile.length()),
+            sizeBytes = finalSize,
         )
     }
 

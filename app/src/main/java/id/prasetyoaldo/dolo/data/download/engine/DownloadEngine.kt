@@ -46,6 +46,7 @@ class DownloadEngine(
     private val retryPolicy: DownloadRetryPolicy = DownloadRetryPolicy(),
     private val userAgent: String = "DOLO",
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val maxDownloadBytes: Long = MAX_DOWNLOAD_BYTES,
 ) : DownloadTaskExecutor {
     override suspend fun execute(taskId: String) {
         val initial = repository.getById(taskId) ?: return
@@ -68,6 +69,31 @@ class DownloadEngine(
         try {
             val artifact = downloadWithRetry(initial)
             val completedAt = currentTimeMillis()
+            val destinationSaved = repository.updateDestination(
+                id = taskId,
+                destinationUri = artifact.stored.contentUri,
+                partialPath = null,
+                displayName = artifact.stored.displayName,
+                updatedAtEpochMillis = completedAt,
+            )
+            if (!destinationSaved) {
+                runCatching { storage.delete(storedTarget(artifact.stored)) }
+                throw DownloadFailure(DownloadError.STORAGE_ERROR, "Tujuan unduhan tidak dapat disimpan.")
+            }
+            val completedTask = repository.getById(taskId)
+                ?: throw DownloadFailure(DownloadError.INTERRUPTED, "Unduhan tidak ditemukan.")
+            try {
+                saveHistory(completedTask, artifact.stored, completedAt)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Throwable) {
+                runCatching { historyRepository.delete(taskId) }
+                runCatching { storage.delete(storedTarget(artifact.stored)) }
+                throw DownloadFailure(
+                    error = DownloadError.STORAGE_ERROR,
+                    message = "Riwayat unduhan tidak dapat disimpan.",
+                )
+            }
             val didComplete = repository.complete(
                 id = taskId,
                 destinationUri = artifact.stored.contentUri,
@@ -79,12 +105,12 @@ class DownloadEngine(
                 completedAtEpochMillis = completedAt,
             )
             if (!didComplete) {
+                runCatching { historyRepository.delete(taskId) }
+                runCatching { storage.delete(storedTarget(artifact.stored)) }
                 throw DownloadFailure(DownloadError.STORAGE_ERROR, "Status unduhan tidak tersimpan.")
             }
-            repository.getById(taskId)?.let { completed ->
-                runCatching { saveHistory(completed) }
-                notifier.notifyCompleted(completed)
-            }
+            val completed = repository.getById(taskId) ?: completedTask
+            notifier.notifyCompleted(completed)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: DownloadFailure) {
@@ -325,8 +351,16 @@ class DownloadEngine(
         } else {
             contentLength
         }
-        totalBytes?.let { total ->
-            ensureCapacity((total - offset).coerceAtLeast(0L))
+        if (totalBytes != null && totalBytes > maxDownloadBytes) {
+            throw DownloadFailure(
+                error = DownloadError.FILE_TOO_LARGE,
+                message = "Ukuran file melebihi batas unduhan.",
+            )
+        }
+        if (totalBytes != null) {
+            ensureCapacity((totalBytes - offset).coerceAtLeast(0L))
+        } else {
+            ensureCapacity(MIN_UNKNOWN_LENGTH_RESERVE_BYTES)
         }
 
         if (offset > 0L) {
@@ -415,8 +449,15 @@ class DownloadEngine(
                         throw storageFailure(error, "File unduhan tidak dapat ditulis.")
                     }
                     downloaded += read
-                    if (totalBytes != null && downloaded >= nextStorageCheckAt) {
-                        ensureCapacity((totalBytes - downloaded).coerceAtLeast(0L))
+                    if (downloaded > maxDownloadBytes) {
+                        throw DownloadFailure(
+                            error = DownloadError.FILE_TOO_LARGE,
+                            message = "Ukuran file melebihi batas unduhan.",
+                        )
+                    }
+                    if (downloaded >= nextStorageCheckAt) {
+                        val remaining = totalBytes?.let { (it - downloaded).coerceAtLeast(0L) }
+                        ensureCapacity(remaining ?: MIN_UNKNOWN_LENGTH_RESERVE_BYTES)
                         nextStorageCheckAt = downloaded + STORAGE_RECHECK_BYTES
                     }
 
@@ -574,17 +615,20 @@ class DownloadEngine(
         )
     }
 
-    private suspend fun saveHistory(task: DownloadTask) {
-        val destination = task.destinationUri ?: return
+    private suspend fun saveHistory(
+        task: DownloadTask,
+        stored: StoredDownload,
+        completedAtEpochMillis: Long,
+    ) {
         val media = DownloadedMedia(
             id = task.id,
-            displayName = task.displayName,
+            displayName = stored.displayName,
             sourceHost = task.sourceHost,
             mediaType = task.mediaType,
             mimeType = task.contentType?.takeIf { it.isNotBlank() } ?: task.mimeType,
-            contentUri = destination,
-            sizeBytes = task.totalBytes ?: task.downloadedBytes,
-            createdAtEpochMillis = task.completedAtEpochMillis ?: task.updatedAtEpochMillis,
+            contentUri = stored.contentUri,
+            sizeBytes = stored.sizeBytes,
+            createdAtEpochMillis = completedAtEpochMillis,
         )
         if (historyRepository.getById(task.id) == null) {
             historyRepository.insert(media)
@@ -592,6 +636,14 @@ class DownloadEngine(
             historyRepository.update(media)
         }
     }
+
+    private fun storedTarget(stored: StoredDownload): DownloadStorageTarget =
+        DownloadStorageTarget(
+            destinationUri = stored.contentUri,
+            partialPath = null,
+            displayName = stored.displayName,
+            existingBytes = stored.sizeBytes,
+        )
 
     private suspend fun markFailed(task: DownloadTask, error: DownloadError) {
         val current = repository.getById(task.id) ?: return
@@ -611,6 +663,7 @@ class DownloadEngine(
         )
         if (!updated) return
 
+        runCatching { historyRepository.delete(task.id) }
         val target = targetFor(current)
         if (target != null) {
             runCatching { storage.delete(target) }
@@ -640,7 +693,10 @@ class DownloadEngine(
         val available = try {
             storage.availableBytes()
         } catch (error: IOException) {
-            return
+            throw DownloadFailure(
+                error = DownloadError.STORAGE_ERROR,
+                message = "Ruang penyimpanan tidak dapat diperiksa.",
+            )
         }
         if (available < requiredBytes + STORAGE_SAFETY_MARGIN_BYTES) {
             throw DownloadFailure(
@@ -700,6 +756,8 @@ class DownloadEngine(
         const val STATUS_CHECK_INTERVAL_MILLIS = 1_000L
         const val STORAGE_RECHECK_BYTES = 8L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 64L * 1024L * 1024L
+        const val MIN_UNKNOWN_LENGTH_RESERVE_BYTES = 8L * 1024L * 1024L
+        const val MAX_DOWNLOAD_BYTES = 4L * 1024L * 1024L * 1024L
         val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
     }
 }

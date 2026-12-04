@@ -28,7 +28,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import okio.BufferedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -210,12 +213,92 @@ class DownloadEngineTest {
         assertTrue(storage.files.isEmpty())
     }
 
+    @Test
+    fun capacityProbeFailureStopsDownload() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(availableError = IOException("stat gagal"))
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.STORAGE_ERROR, task.error)
+        assertEquals(0, storage.prepareCount)
+    }
+
+    @Test
+    fun rejectsDownloadThatExceedsMaximumSize() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, mp4Bytes(), "video/mp4"),
+            maxDownloadBytes = 16L,
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.FILE_TOO_LARGE, task.error)
+        assertEquals(0, storage.prepareCount)
+    }
+
+    @Test
+    fun checksCapacityWhenResponseLengthIsUnknown() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(available = 0L)
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = unknownLengthResponse(mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.INSUFFICIENT_STORAGE, task.status)
+        assertEquals(DownloadError.INSUFFICIENT_STORAGE, task.error)
+        assertEquals(0, storage.prepareCount)
+    }
+
+    @Test
+    fun historyFailureFailsDownloadAndRemovesArtifact() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(failInsert = true),
+            response = response(200, mp4Bytes(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.STORAGE_ERROR, task.error)
+        assertNull(task.destinationUri)
+        assertTrue(storage.deletedTargets > 0)
+        assertTrue(storage.files.isEmpty())
+    }
+
     private fun engine(
         repository: FakeTaskRepository,
         storage: FakeStorage,
         history: FakeHistoryRepository,
         response: DownloadHttpResponse,
         transport: FakeTransport = FakeTransport(response),
+        maxDownloadBytes: Long = 4L * 1024L * 1024L * 1024L,
     ) = DownloadEngine(
         repository = repository,
         historyRepository = history,
@@ -223,6 +306,7 @@ class DownloadEngineTest {
         transport = transport,
         notifier = FakeNotifier(),
         currentTimeMillis = { 1_000L },
+        maxDownloadBytes = maxDownloadBytes,
     )
 
     private fun task() = DownloadTask(
@@ -266,6 +350,29 @@ class DownloadEngineTest {
         return DownloadHttpResponse(url, builder.build())
     }
 
+    private fun unknownLengthResponse(
+        body: ByteArray,
+        contentType: String,
+    ): DownloadHttpResponse {
+        val url = sourceUrl.toHttpUrl()
+        val request = Request.Builder().url(url).build()
+        val responseBody = object : ResponseBody() {
+            override fun contentType() = contentType.toMediaType()
+
+            override fun contentLength(): Long = -1L
+
+            override fun source(): BufferedSource = Buffer().write(body)
+        }
+        val response = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("test")
+            .body(responseBody)
+            .build()
+        return DownloadHttpResponse(url, response)
+    }
+
     private fun mp4Bytes(): ByteArray = ByteArray(64).also { bytes ->
         "ftyp".toByteArray().copyInto(bytes, 4)
         "isom".toByteArray().copyInto(bytes, 8)
@@ -302,6 +409,7 @@ class DownloadEngineTest {
         private val available: Long = Long.MAX_VALUE,
         initialFiles: Map<String, ByteArray> = emptyMap(),
         private val prepareError: IOException? = null,
+        private val availableError: IOException? = null,
     ) : DownloadStorage {
         val files = mutableMapOf<String, ByteArrayOutputStream>()
         var prepareCount = 0
@@ -313,7 +421,10 @@ class DownloadEngineTest {
             }
         }
 
-        override suspend fun availableBytes(): Long = available
+        override suspend fun availableBytes(): Long {
+            availableError?.let { throw it }
+            return available
+        }
 
         override suspend fun prepare(
             task: DownloadTask,
@@ -477,7 +588,9 @@ class DownloadEngineTest {
         }
     }
 
-    private class FakeHistoryRepository : DownloadHistoryRepository {
+    private class FakeHistoryRepository(
+        private val failInsert: Boolean = false,
+    ) : DownloadHistoryRepository {
         val items = mutableListOf<DownloadedMedia>()
 
         override fun observeAll(): Flow<List<DownloadedMedia>> = flowOf(items)
@@ -486,6 +599,7 @@ class DownloadEngineTest {
             items.firstOrNull { it.id == id }
 
         override suspend fun insert(item: DownloadedMedia) {
+            if (failInsert) throw IOException("riwayat gagal disimpan")
             items += item
         }
 
