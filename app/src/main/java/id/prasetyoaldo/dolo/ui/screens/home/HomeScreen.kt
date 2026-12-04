@@ -49,6 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.prasetyoaldo.dolo.BuildConfig
 import id.prasetyoaldo.dolo.R
 import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
+import id.prasetyoaldo.dolo.domain.model.MediaCandidate
 import id.prasetyoaldo.dolo.domain.model.NetworkStatus
 import id.prasetyoaldo.dolo.domain.model.ThemeMode
 import id.prasetyoaldo.dolo.domain.model.ScraperResult
@@ -64,7 +65,6 @@ import id.prasetyoaldo.dolo.ui.components.DoloInfoRow
 import id.prasetyoaldo.dolo.ui.components.DoloScraperResultCard
 import id.prasetyoaldo.dolo.ui.components.DoloScreen
 import id.prasetyoaldo.dolo.ui.components.DoloSectionHeader
-import id.prasetyoaldo.dolo.ui.components.DoloStatusTag
 import id.prasetyoaldo.dolo.ui.components.DoloUrlResultCard
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
 
@@ -77,6 +77,7 @@ fun HomeScreen(
     scraperRepository: ScraperRepository,
     sharedUrlText: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
+    onDownloadCandidate: (MediaCandidate) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -268,6 +269,7 @@ fun HomeScreen(
                         state = scraperState,
                         onCancel = scraperViewModel::cancel,
                         onRetry = scraperViewModel::retry,
+                        onDownloadCandidate = onDownloadCandidate,
                     )
                 }
             }
@@ -350,8 +352,6 @@ private fun FeatureRow(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                DoloStatusTag(text = stringResource(R.string.home_feature_soon))
             }
             Spacer(modifier = Modifier.size(2.dp))
             Text(

@@ -1,6 +1,16 @@
 package id.prasetyoaldo.dolo.di
 
 import android.content.Context
+import id.prasetyoaldo.dolo.BuildConfig
+import id.prasetyoaldo.dolo.data.download.DownloadCoordinator
+import id.prasetyoaldo.dolo.data.download.crypto.KeystoreUrlCipher
+import id.prasetyoaldo.dolo.data.download.engine.DownloadEngine
+import id.prasetyoaldo.dolo.data.download.http.DownloadHttpClient
+import id.prasetyoaldo.dolo.data.download.http.OkHttpDownloadTransport
+import id.prasetyoaldo.dolo.data.download.notification.DownloadNotificationManager
+import id.prasetyoaldo.dolo.data.download.scheduler.AndroidDownloadScheduler
+import id.prasetyoaldo.dolo.data.download.storage.AndroidDownloadStorage
+import id.prasetyoaldo.dolo.data.download.storage.DownloadFileExporter
 import id.prasetyoaldo.dolo.data.local.database.DoloDatabase
 import id.prasetyoaldo.dolo.data.local.preferences.ThemePreferencesDataSource
 import id.prasetyoaldo.dolo.data.media.DrmDetector
@@ -15,6 +25,7 @@ import id.prasetyoaldo.dolo.data.media.PlatformMediaExtractorRegistry
 import id.prasetyoaldo.dolo.data.network.connectivity.AndroidNetworkMonitor
 import id.prasetyoaldo.dolo.data.network.http.DoloHttpClient
 import id.prasetyoaldo.dolo.data.repository.DownloadHistoryRepositoryImpl
+import id.prasetyoaldo.dolo.data.repository.DownloadTaskRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.NetworkConnectivityRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.SettingsRepositoryImpl
 import id.prasetyoaldo.dolo.data.scraper.ScraperRepositoryImpl
@@ -25,6 +36,7 @@ import id.prasetyoaldo.dolo.data.scraper.transport.OkHttpScraperTransport
 import id.prasetyoaldo.dolo.data.scraper.transport.ScraperHttpClient
 import id.prasetyoaldo.dolo.data.url.UrlDetectionRepositoryImpl
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
+import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
 import id.prasetyoaldo.dolo.domain.repository.NetworkConnectivityRepository
 import id.prasetyoaldo.dolo.domain.repository.ScraperRepository
 import id.prasetyoaldo.dolo.domain.repository.SettingsRepository
@@ -32,6 +44,7 @@ import id.prasetyoaldo.dolo.domain.repository.UrlDetectionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 class AppContainer(context: Context) {
@@ -45,6 +58,40 @@ class AppContainer(context: Context) {
 
     val downloadHistoryRepository: DownloadHistoryRepository =
         DownloadHistoryRepositoryImpl(database.downloadHistoryDao())
+
+    val downloadTaskRepository: DownloadTaskRepository = DownloadTaskRepositoryImpl(
+        dao = database.downloadTaskDao(),
+        urlCipher = KeystoreUrlCipher(),
+    )
+
+    val downloadNotificationManager = DownloadNotificationManager(applicationContext)
+    private val downloadStorage = AndroidDownloadStorage(applicationContext)
+    val downloadFileExporter = DownloadFileExporter(applicationContext)
+    private val downloadScheduler = AndroidDownloadScheduler(applicationContext)
+
+    private val downloadEngine = DownloadEngine(
+        repository = downloadTaskRepository,
+        historyRepository = downloadHistoryRepository,
+        storage = downloadStorage,
+        transport = OkHttpDownloadTransport(DownloadHttpClient.create()),
+        notifier = downloadNotificationManager,
+        userAgent = "DOLO/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/DOLO)",
+    )
+
+    val downloadCoordinator = DownloadCoordinator(
+        repository = downloadTaskRepository,
+        historyRepository = downloadHistoryRepository,
+        storage = downloadStorage,
+        scheduler = downloadScheduler,
+        notifier = downloadNotificationManager,
+        engine = downloadEngine,
+    )
+
+    fun recoverDownloads() {
+        applicationScope.launch {
+            runCatching { downloadCoordinator.recoverInterrupted() }
+        }
+    }
 
     val settingsRepository: SettingsRepository = SettingsRepositoryImpl(themePreferences)
 

@@ -2,7 +2,7 @@
 
 DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Phase 7 menambahkan ekstraksi referensi media publik dari HTML yang sama tanpa request tambahan. Fitur pengunduhan belum diimplementasikan.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Phase 7 menambahkan ekstraksi referensi media publik dari HTML yang sama tanpa request tambahan. Phase 8 menambahkan pengelolaan unduhan lokal yang persisten, aman, dan dapat dilanjutkan tanpa backend.
 
 ## Status pengembangan
 
@@ -15,9 +15,9 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 6.1 — Security hardening: implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
 - Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak.
 - Phase 7 - Media extractor: implemented. Beranda menampilkan kandidat video, audio, dan gambar dari Open Graph, Twitter Card, HTML, JSON-LD, dan data publik platform. URL divalidasi tanpa koneksi, DRM hanya dideteksi, dan manifest tidak diambil.
-- Fitur unduhan dan pengelolaan file: belum aktif. Layar Unduhan dan File Saya masih berupa empty state yang jujur.
+- Phase 8 - Download manager: implemented. Media yang eligible dapat diunduh dengan validasi ulang URL/DNS/pengalihan, progres nyata, jeda/lanjutkan/coba lagi/batalkan, notifikasi, penyimpanan MediaStore/SAF, dan riwayat lokal. URL sumber aktif dienkripsi dengan Android Keystore.
 
-Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, dan tombol metadata aktif setelah tautan valid. Kandidat media tampil sebagai referensi yang belum diverifikasi jaringan. Tombol unduhan serta fitur pengunduhan tetap belum tersedia.
+Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
 ## Prinsip arsitektur
 
@@ -31,9 +31,29 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Permintaan metadata hanya terjadi setelah pengguna memilihnya, hanya melalui HTTPS, dan hanya ke host platform yang didukung.
 - HTML mentah, URL lengkap, dan metadata tidak disimpan atau dicatat ke log.
 - URL media divalidasi secara sintaksis tanpa DNS lookup, koneksi, redirect, atau unduhan.
-- DRM tidak pernah dilewati; HLS dan DASH hanya diidentifikasi sebagai manifest.
+- DRM tidak pernah dilewati; HLS dan DASH hanya diidentifikasi sebagai manifest dan tidak diunduh langsung.
+- URL unduhan divalidasi ulang saat eksekusi: HTTPS port 443, DNS publik, pengalihan manual maksimal lima kali, dan penolakan alamat lokal/privat.
+- URL sumber aktif dienkripsi AES-GCM dengan Android Keystore sebelum disimpan di Room; URL dihapus setelah selesai atau dibatalkan.
+- File selesai disimpan lewat MediaStore Downloads pada Android 10+ atau penyimpanan aplikasi dengan FileProvider pada Android 8-9; ekspor memakai Storage Access Framework.
 - Permission mengikuti prinsip least privilege.
-- Pengelolaan file pada fase berikutnya memprioritaskan MediaStore dan Storage Access Framework.
+
+## Unduhan (Phase 8)
+
+- Antrean: maksimal dua unduhan aktif bersamaan; task lain menunggu di antrean.
+- Sumber: hanya kandidat `VIDEO`, `AUDIO`, atau `IMAGE` yang eligible. HLS/DASH, DRM, preview video, tipe tidak dikenal, dan URL yang ditolak tidak dapat diunduh langsung.
+- Validasi: HTTPS port 443, hostname valid, tanpa kredensial/IP literal/localhost/.local, DNS publik untuk semua alamat, dan pengalihan manual maksimal lima kali dengan validasi ulang setiap hop.
+- Transfer: OkHttp GET dengan TLS/hostname verification, `Accept-Encoding: identity`, `Range` untuk melanjutkan, validasi `206`/`Content-Range`, ETag/Last-Modified, dan deteksi `200`/`416`.
+- Integritas: Content-Type, Content-Length, Content-Disposition, ekstensi terverifikasi, dan tanda tangan file (ISO BMFF, WebM, MP3, AAC, Ogg, WAV, FLAC, JPEG, PNG, WebP, GIF, AVIF, HEIC).
+- Retry: maksimal tiga kali untuk error sementara, backoff eksponensial 1/2/4 detik dengan batas 30 detik, serta `Retry-After` maksimal 60 detik. Error akses 401/403/404 dan ketidakcocokan tanda tangan tidak diulang otomatis.
+- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/DOLO/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/DOLO` dan FileProvider. File sementara memakai `.part`.
+- Privasi: URL sumber aktif dienkripsi AES-GCM 256-bit dengan kunci Android Keystore `dolo_download_url_key_v1`. URL dihapus dari basis data setelah selesai atau dibatalkan; URL lengkap tidak ditulis ke log.
+- Latar belakang: Android 14+ memakai JobScheduler user-initiated data transfer; Android 8-13 memakai foreground service `dataSync` saat diperlukan.
+- Notifikasi: kanal `dolo_downloads`, progres byte, aksi pause/resume/retry/cancel, dan tap untuk membuka layar Unduhan. Izin `POST_NOTIFICATIONS` diminta saat runtime pada Android 13+.
+- Database: Room versi 2 dengan migrasi non-destruktif `MIGRATION_1_2`; tabel `download_history` dan preferensi tetap dipertahankan.
+
+Batas yang disengaja: tidak ada backend, akun, cloud, telemetry, proxy, cookie extraction, DRM bypass, paywall/CAPTCHA/anti-bot bypass, atau penggabungan HLS/DASH. Unduhan langsung hanya untuk referensi media tunggal yang lolos validasi.
+
+Detail implementasi ada di [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md).
 
 ## Teknologi
 
@@ -75,8 +95,8 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
 1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, pengambilan metadata publik, catatan privasi, dan ringkasan fitur berikutnya.
-2. **Unduhan** — filter Semua/Aktif/Selesai/Gagal dan empty state yang berubah sesuai filter.
-3. **File Saya** — filter Semua/Video/Audio/Gambar dan empty state sesuai jenis file.
+2. **Unduhan** — antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
+3. **File Saya** — daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
 4. **Pengaturan** — pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
 
 Perilaku navigasi:
@@ -88,6 +108,8 @@ Perilaku navigasi:
 - Teks yang dibagikan melalui `ACTION_SEND` bertipe `text/plain` dibuka di Beranda, diperiksa sekali, lalu payload intent dibersihkan.
 - Beberapa tautan dalam satu teks ditampilkan sebagai pilihan; pengguna memilih satu tautan untuk diperiksa.
 - Setelah tautan valid, pengguna dapat mengambil metadata publik, membatalkan permintaan, dan mencoba ulang saat gagal. Metadata tidak disimpan setelah URL berubah.
+- Setelah metadata berhasil, kandidat video/audio/gambar yang eligible menampilkan tombol Unduh. Jika izin notifikasi belum diberikan, DOLO memintanya sekali; penolakan tidak menghentikan unduhan.
+- Notifikasi progres membuka layar Unduhan dan menyediakan aksi jeda, lanjutkan, coba lagi, atau batalkan sesuai status.
 
 ## Design system
 
@@ -117,6 +139,18 @@ DOLO/
 │       │   │   ├── DoloApplication.kt
 │       │   │   ├── MainActivity.kt
 │       │   │   ├── data/
+│       │   │   │   ├── download/
+│       │   │   │   │   ├── crypto/
+│       │   │   │   │   ├── engine/
+│       │   │   │   │   ├── http/
+│       │   │   │   │   ├── network/
+│       │   │   │   │   ├── notification/
+│       │   │   │   │   ├── scheduler/
+│       │   │   │   │   ├── storage/
+│       │   │   │   │   ├── DownloadContentValidator.kt
+│       │   │   │   │   ├── DownloadCoordinator.kt
+│       │   │   │   │   ├── DownloadFileNameSanitizer.kt
+│       │   │   │   │   └── MediaSignatureValidator.kt
 │       │   │   │   ├── local/database/
 │       │   │   │   ├── local/preferences/
 │       │   │   │   ├── media/
@@ -128,7 +162,8 @@ DOLO/
 │       │   │   ├── di/AppContainer.kt
 │       │   │   ├── domain/
 │       │   │   │   ├── model/
-│       │   │   │   └── repository/
+│       │   │   │   │   └── Download*.kt
+│       │   │   │   └── repository/DownloadTaskRepository.kt
 │       │   │   └── ui/
 │       │   │       ├── DoloApp.kt
 │       │   │       ├── components/
@@ -140,7 +175,9 @@ DOLO/
 │       │   │       ├── navigation/DoloDestination.kt
 │       │   │       ├── screens/
 │       │   │       │   ├── home/HomeScreen.kt
-│       │   │       │   ├── downloads/DownloadsScreen.kt
+│       │   │       │   ├── downloads/
+│       │   │       │   │   ├── DownloadsScreen.kt
+│       │   │       │   │   └── DownloadsViewModel.kt
 │       │   │       │   ├── files/FilesScreen.kt
 │       │   │       │   └── settings/SettingsScreen.kt
 │       │   │       └── theme/
@@ -153,14 +190,22 @@ DOLO/
 │       │       ├── mipmap-anydpi-v26/
 │       │       ├── values/
 │       │       ├── values-night/
-│       │       └── xml/network_security_config.xml
+│       │       └── xml/
+│       │           ├── file_paths.xml
+│       │           └── network_security_config.xml
 │       ├── schemas/
 │       ├── test/java/id/prasetyoaldo/dolo/
 │       │   ├── AppIdentityTest.kt
 │       │   ├── data/
-│       │   ├── domain/
+│       │   │   ├── download/
+│       │   │   └── repository/DownloadTaskRepositoryTest.kt
+│       │   ├── domain/model/
+│       │   │   ├── DownloadEligibilityTest.kt
+│       │   │   └── DownloadTaskTest.kt
 │       │   └── ui/navigation/DoloDestinationTest.kt
-│       └── androidTest/java/id/prasetyoaldo/dolo/MainActivityTest.kt
+│       └── androidTest/java/id/prasetyoaldo/dolo/
+│           ├── DoloMediaCandidatesSectionTest.kt
+│           └── MainActivityTest.kt
 ├── docs/
 │   ├── PHASE-1-FOUNDATION.md
 │   ├── PHASE-2-UI-UX-DESIGN-SYSTEM.md
@@ -168,7 +213,8 @@ DOLO/
 │   ├── PHASE-4-NETWORK-CONNECTIVITY.md
 │   ├── PHASE-5-URL-DETECTION.md
 │   ├── PHASE-6-SCRAPER-ENGINE.md
-│   └── PHASE-7-MEDIA-EXTRACTOR.md
+│   ├── PHASE-7-MEDIA-EXTRACTOR.md
+│   └── PHASE-8-DOWNLOAD-MANAGER.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -218,7 +264,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 2. Menyiapkan JDK 17.
 3. Menyiapkan Gradle.
 4. Menyiapkan Android SDK 37.1.
-5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, scraper security, metadata parser, media extractor, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
+5. Menjalankan unit test, termasuk test Room, DataStore, network status, HTTP, URL detection, scraper security, metadata parser, media extractor, download validator/retry/content-range, repository unduhan, dan ekstraksi share intent berbasis Robolectric/MockWebServer.
 6. Mengompilasi instrumented test tanpa menjalankannya di emulator.
 7. Mengunggah schema Room sebagai artifact.
 8. Menjalankan lint.
@@ -236,3 +282,5 @@ Workflow menggunakan permission `contents: read` dan tidak membutuhkan secret. S
 - [docs/PHASE-4-NETWORK-CONNECTIVITY.md](docs/PHASE-4-NETWORK-CONNECTIVITY.md)
 - [docs/PHASE-5-URL-DETECTION.md](docs/PHASE-5-URL-DETECTION.md)
 - [docs/PHASE-6-SCRAPER-ENGINE.md](docs/PHASE-6-SCRAPER-ENGINE.md)
+- [docs/PHASE-7-MEDIA-EXTRACTOR.md](docs/PHASE-7-MEDIA-EXTRACTOR.md)
+- [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md)

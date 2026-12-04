@@ -20,18 +20,17 @@
     <string name="home_clear">Bersihkan tautan</string>
     <string name="home_input_helper">DOLO memeriksa tautan di perangkat tanpa membukanya.</string>
     <string name="home_analyze">Periksa tautan</string>
-    <string name="home_analyze_unavailable">Pemilihan format dan unduhan belum tersedia pada versi ini.</string>
+    <string name="home_analyze_unavailable">Ambil metadata untuk melihat pilihan media yang bisa diunduh.</string>
     <string name="home_privacy_title">Tetap lokal</string>
     <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.</string>
-    <string name="home_preparing_title">Setelah tautan dikenali</string>
-    <string name="home_preparing_desc">Pemilihan format dan unduhan akan tersedia pada tahap berikutnya.</string>
+    <string name="home_preparing_title">Cara kerja unduhan</string>
+    <string name="home_preparing_desc">Pilih media, DOLO memvalidasi tautan dan pengalihan, lalu menyimpan file ke perangkat.</string>
     <string name="home_feature_format_title">Pilih format</string>
     <string name="home_feature_format_body">Video, audio, atau gambar sesuai sumber.</string>
     <string name="home_feature_save_title">Simpan ke perangkat</string>
-    <string name="home_feature_save_body">File akan tetap berada di penyimpanan lokal.</string>
+    <string name="home_feature_save_body">File disimpan lewat MediaStore atau penyimpanan aplikasi.</string>
     <string name="home_feature_history_title">Riwayat lokal</string>
-    <string name="home_feature_history_body">Aktivitas unduhan dapat dilihat kembali.</string>
-    <string name="home_feature_soon">Segera</string>
+    <string name="home_feature_history_body">Unduhan selesai tampil di File Saya.</string>
     <string name="home_version">DOLO %1$s</string>
 
     <string name="url_result_platform">Platform</string>
@@ -40,7 +39,7 @@
     <string name="url_result_link">Tautan</string>
     <string name="url_multiple_choose">Pilih satu tautan untuk diperiksa:</string>
     <string name="url_multiple_select">Pilih</string>
-    <string name="url_download_unavailable">Pemilihan format dan unduhan belum tersedia pada versi ini.</string>
+    <string name="url_download_unavailable">Ambil metadata untuk melihat referensi media yang bisa diunduh.</string>
 
     <string name="url_platform_tiktok">TikTok</string>
     <string name="url_platform_instagram">Instagram</string>
@@ -152,8 +151,8 @@
     <string name="scraper_result_canonical">Canonical</string>
     <string name="scraper_result_preview">Gambar pratinjau</string>
     <string name="scraper_result_empty_metadata">Halaman ini tidak memuat metadata publik yang bisa ditampilkan.</string>
-    <string name="scraper_result_metadata_only">Hanya metadata. Unduhan media belum tersedia pada versi ini.</string>
-    <string name="scraper_result_media_available">Referensi media ditemukan. Unduhan media belum tersedia pada versi ini.</string>
+    <string name="scraper_result_metadata_only">Hanya metadata. Tidak ada referensi media yang bisa diunduh.</string>
+    <string name="scraper_result_media_available">Referensi media ditemukan. Tekan Unduh pada media yang ingin disimpan.</string>
 
     <string name="media_section_title_found">Media ditemukan</string>
     <string name="media_section_title_partial">Sebagian media ditemukan</string>
@@ -179,7 +178,7 @@
     <string name="media_section_body_source">Metadata sumber tidak cukup untuk membaca media.</string>
     <string name="media_section_body_parse">Halaman berhasil diambil, tetapi referensi medianya tidak dapat dibaca.</string>
     <string name="media_section_body_cancelled">Pemeriksaan media tidak dilanjutkan.</string>
-    <string name="media_section_unverified">Referensi belum diverifikasi jaringan. Pemeriksaan tautan media dilakukan pada fase berikutnya.</string>
+    <string name="media_section_unverified">Referensi media belum diverifikasi jaringan. DOLO memvalidasi ulang URL, DNS, dan pengalihan saat kamu menekan Unduh.</string>
     <string name="media_section_video">Video</string>
     <string name="media_section_audio">Audio</string>
     <string name="media_section_image">Gambar</string>
@@ -217,7 +216,7 @@
     <string name="network_unmetered">Tidak berbayar</string>
 
     <string name="downloads_title">Unduhan</string>
-    <string name="downloads_subtitle">Antrean dan riwayat unduhan akan tampil di sini.</string>
+    <string name="downloads_subtitle">Antrean, progres, dan riwayat unduhan tersimpan lokal di perangkat.</string>
     <string name="downloads_filter_all">Semua</string>
     <string name="downloads_filter_active">Aktif</string>
     <string name="downloads_filter_completed">Selesai</string>
@@ -231,7 +230,7 @@
     <string name="downloads_empty_failed_title">Tidak ada unduhan gagal</string>
     <string name="downloads_empty_failed_body">Jika ada unduhan gagal, penyebabnya akan dicatat di sini.</string>
     <string name="downloads_info_title">Riwayat lokal</string>
-    <string name="downloads_info_body">Data antrean akan disimpan di perangkat saat fitur unduhan aktif.</string>
+    <string name="downloads_info_body">URL sumber aktif dienkripsi dengan Android Keystore. File selesai disimpan lewat MediaStore atau penyimpanan aplikasi.</string>
 
     <string name="files_title">File Saya</string>
     <string name="files_subtitle">File yang disimpan lewat DOLO akan muncul di sini.</string>
@@ -271,11 +270,73 @@
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata dan referensi media tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Ekstraksi referensi media berjalan di memori; unduhan belum aktif pada versi ini.</string>
+    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata dan referensi media tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi dengan Android Keystore. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
-    <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk indikator konektivitas serta fitur online pada fase berikutnya. Tidak ada izin penyimpanan luas. Izin tambahan akan diminta hanya saat fitur yang membutuhkannya tersedia.</string>
+    <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk metadata serta unduhan, izin notifikasi untuk progres, dan layanan latar depan untuk unduhan yang sedang berjalan. Tidak ada izin penyimpanan luas; file disimpan lewat MediaStore atau penyimpanan aplikasi.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
-    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan; unduhan belum aktif pada versi 0.1.0.</string>
+    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan. Saat kamu menekan Unduh, DOLO memvalidasi ulang URL, DNS, pengalihan, tipe konten, dan tanda tangan file sebelum menyimpannya. Unduhan dapat dijeda, dilanjutkan, atau dibatalkan dari layar Unduhan.</string>
     <string name="settings_about_dialog_title">Tentang DOLO</string>
     <string name="settings_about_dialog_body">DOLO — Social Downloader\nVersi %1$s\n\nAplikasi Android native dengan Jetpack Compose dan Material 3. Dibangun local-first tanpa akun dan tanpa backend privat.</string>
+
+    <string name="downloads_filter_paused">Dijeda</string>
+    <string name="downloads_filter_cancelled">Dibatalkan</string>
+    <string name="downloads_empty_paused_title">Tidak ada unduhan dijeda</string>
+    <string name="downloads_empty_paused_body">Unduhan yang kamu jeda akan muncul di sini.</string>
+    <string name="downloads_empty_cancelled_title">Tidak ada unduhan dibatalkan</string>
+    <string name="downloads_empty_cancelled_body">Unduhan yang dibatalkan akan muncul di sini.</string>
+
+    <string name="download_status_queued">Menunggu antrean</string>
+    <string name="download_status_running">Mengunduh</string>
+    <string name="download_status_running_unknown">Mengunduh…</string>
+    <string name="download_status_paused">Dijeda</string>
+    <string name="download_status_completed">Selesai</string>
+    <string name="download_status_failed">Gagal</string>
+    <string name="download_status_cancelled">Dibatalkan</string>
+    <string name="download_notification_progress">Mengunduh %1$s dari %2$s</string>
+    <string name="download_channel_name">Unduhan DOLO</string>
+    <string name="download_channel_description">Progres dan hasil unduhan media.</string>
+
+    <string name="download_action_pause">Jeda</string>
+    <string name="download_action_resume">Lanjutkan</string>
+    <string name="download_action_retry">Coba lagi</string>
+    <string name="download_action_cancel">Batalkan</string>
+    <string name="download_action_delete">Hapus</string>
+    <string name="download_action_open">Buka</string>
+
+    <string name="download_started">Unduhan dimulai.</string>
+    <string name="download_start_failed">Unduhan tidak dapat dimulai. Coba lagi.</string>
+    <string name="download_not_eligible">Media ini tidak dapat diunduh langsung.</string>
+    <string name="download_notification_denied">Izin notifikasi ditolak. Unduhan tetap berjalan, tetapi progres tidak muncul di panel notifikasi.</string>
+
+    <string name="download_error_invalid_url">Tautan unduhan tidak valid.</string>
+    <string name="download_error_unsafe_url">Tautan unduhan ditolak oleh pemeriksaan keamanan.</string>
+    <string name="download_error_dns">Domain mengarah ke alamat yang tidak diizinkan.</string>
+    <string name="download_error_redirect">Pengalihan unduhan ditolak.</string>
+    <string name="download_error_network">Jaringan tidak tersedia saat mengunduh.</string>
+    <string name="download_error_timeout">Unduhan melewati batas waktu.</string>
+    <string name="download_error_http">Server menolak permintaan unduhan.</string>
+    <string name="download_error_access">Server membatasi akses unduhan.</string>
+    <string name="download_error_content_type">Server mengirim jenis konten yang bukan media.</string>
+    <string name="download_error_signature">Isi file tidak cocok dengan format media.</string>
+    <string name="download_error_encoding">Server mengirim encoding konten yang tidak didukung.</string>
+    <string name="download_error_storage">File tidak dapat disimpan di perangkat.</string>
+    <string name="download_error_encryption">URL sumber tidak dapat dibaca dengan aman. Mulai ulang unduhan.</string>
+    <string name="download_error_manifest">Manifest HLS/DASH tidak didukung untuk unduhan langsung.</string>
+    <string name="download_error_interrupted">Unduhan terhenti dan dapat dilanjutkan.</string>
+    <string name="download_error_unknown">Unduhan gagal karena kesalahan yang tidak dikenali.</string>
+
+    <string name="media_section_download">Unduh</string>
+
+    <string name="files_action_open">Buka</string>
+    <string name="files_action_export">Ekspor</string>
+    <string name="files_action_delete">Hapus</string>
+    <string name="files_delete_title">Hapus file?</string>
+    <string name="files_delete_body">%1$s akan dihapus dari perangkat dan riwayat DOLO.</string>
+    <string name="files_delete_confirm">Hapus</string>
+    <string name="files_delete_success">File dihapus.</string>
+    <string name="files_delete_failed">File tidak dapat dihapus.</string>
+    <string name="files_export_success">File diekspor.</string>
+    <string name="files_export_failed">File tidak dapat diekspor.</string>
+    <string name="files_open_chooser">Buka file dengan</string>
+    <string name="files_open_failed">Tidak ada aplikasi yang dapat membuka file ini.</string>
 </resources>

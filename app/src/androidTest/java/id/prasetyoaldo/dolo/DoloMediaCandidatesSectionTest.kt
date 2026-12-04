@@ -1,10 +1,9 @@
 package id.prasetyoaldo.dolo
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import id.prasetyoaldo.dolo.domain.model.MediaCandidate
 import id.prasetyoaldo.dolo.domain.model.MediaExtractionConfidence
@@ -17,6 +16,7 @@ import id.prasetyoaldo.dolo.domain.model.ThemeMode
 import id.prasetyoaldo.dolo.domain.model.UrlPlatform
 import id.prasetyoaldo.dolo.ui.components.DoloMediaCandidatesSection
 import id.prasetyoaldo.dolo.ui.theme.DoloTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +28,8 @@ class DoloMediaCandidatesSectionTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun showsMediaCandidatesWithoutDownloadAction() {
+    fun showsDownloadActionForEligibleCandidate() {
+        var downloaded: MediaCandidate? = null
         composeTestRule.setContent {
             DoloTheme(themeMode = ThemeMode.LIGHT) {
                 DoloMediaCandidatesSection(
@@ -53,6 +54,7 @@ class DoloMediaCandidatesSectionTest {
                             ),
                         ),
                     ),
+                    onDownload = { downloaded = it },
                 )
             }
         }
@@ -60,6 +62,9 @@ class DoloMediaCandidatesSectionTest {
         composeTestRule.onNodeWithText("Media ditemukan").assertIsDisplayed()
         composeTestRule.onNodeWithText("Video Contoh").assertIsDisplayed()
         composeTestRule.onNodeWithText("cdn.example.com", substring = true).assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Unduh", substring = true).assertCountEquals(0)
+        composeTestRule.onNodeWithText("Unduh").assertIsDisplayed().performClick()
+        composeTestRule.runOnIdle {
+            assertEquals("media-1", downloaded?.id)
+        }
     }
 }

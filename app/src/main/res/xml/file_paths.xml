@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path
+        name="dolo_downloads"
+        path="Download/DOLO/" />
+    <external-files-path
+        name="dolo_partials"
+        path="Download/DOLO/.partial/" />
+    <files-path
+        name="dolo_internal_downloads"
+        path="Download/DOLO/" />
+    <files-path
+        name="dolo_internal_partials"
+        path="Download/DOLO/.partial/" />
+</paths>

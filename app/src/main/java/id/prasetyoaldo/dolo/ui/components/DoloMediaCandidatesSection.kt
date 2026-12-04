@@ -5,19 +5,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.prasetyoaldo.dolo.R
+import id.prasetyoaldo.dolo.domain.model.DownloadEligibility
 import id.prasetyoaldo.dolo.domain.model.MediaAvailabilityStatus
 import id.prasetyoaldo.dolo.domain.model.MediaCandidate
 import id.prasetyoaldo.dolo.domain.model.MediaExtractionResult
@@ -32,6 +36,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 fun DoloMediaCandidatesSection(
     result: MediaExtractionResult,
     modifier: Modifier = Modifier,
+    onDownload: (MediaCandidate) -> Unit = {},
 ) {
     val copy = mediaStatusCopy(result.status)
     Column(modifier = modifier.fillMaxWidth()) {
@@ -56,13 +61,16 @@ fun DoloMediaCandidatesSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.size(4.dp))
-            MediaGroups(result.candidates)
+            MediaGroups(result.candidates, onDownload)
         }
     }
 }
 
 @Composable
-private fun MediaGroups(candidates: List<MediaCandidate>) {
+private fun MediaGroups(
+    candidates: List<MediaCandidate>,
+    onDownload: (MediaCandidate) -> Unit,
+) {
     val videos = candidates.filter {
         it.mediaType == MediaType.VIDEO && !it.isManifest && !it.isPreview
     }
@@ -75,17 +83,18 @@ private fun MediaGroups(candidates: List<MediaCandidate>) {
     val previews = candidates.filter { it.isPreview && !it.isManifest }
     val manifests = candidates.filter { it.isManifest }
 
-    MediaGroup(R.string.media_section_video, videos)
-    MediaGroup(R.string.media_section_audio, audios)
-    MediaGroup(R.string.media_section_image, images)
-    MediaGroup(R.string.media_section_preview, previews)
-    MediaGroup(R.string.media_section_manifest, manifests)
+    MediaGroup(R.string.media_section_video, videos, onDownload)
+    MediaGroup(R.string.media_section_audio, audios, onDownload)
+    MediaGroup(R.string.media_section_image, images, onDownload)
+    MediaGroup(R.string.media_section_preview, previews, onDownload)
+    MediaGroup(R.string.media_section_manifest, manifests, onDownload)
 }
 
 @Composable
 private fun MediaGroup(
     @StringRes labelRes: Int,
     candidates: List<MediaCandidate>,
+    onDownload: (MediaCandidate) -> Unit,
 ) {
     if (candidates.isEmpty()) return
     Spacer(modifier = Modifier.size(8.dp))
@@ -96,7 +105,7 @@ private fun MediaGroup(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     candidates.take(MAX_CANDIDATES_PER_GROUP).forEach { candidate ->
-        MediaCandidateRow(candidate)
+        MediaCandidateRow(candidate, onDownload)
     }
     if (candidates.size > MAX_CANDIDATES_PER_GROUP) {
         Text(
@@ -112,7 +121,10 @@ private fun MediaGroup(
 }
 
 @Composable
-private fun MediaCandidateRow(candidate: MediaCandidate) {
+private fun MediaCandidateRow(
+    candidate: MediaCandidate,
+    onDownload: (MediaCandidate) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -131,6 +143,16 @@ private fun MediaCandidateRow(candidate: MediaCandidate) {
             candidateTagRes(candidate)?.let { tagRes ->
                 Spacer(modifier = Modifier.width(8.dp))
                 DoloStatusTag(text = stringResource(tagRes))
+            }
+        }
+        if (DownloadEligibility.isEligible(candidate)) {
+            TextButton(
+                onClick = { onDownload(candidate) },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("media-download-${candidate.id}"),
+            ) {
+                Text(stringResource(R.string.media_section_download))
             }
         }
         val host = candidate.url.toHttpUrlOrNull()?.host

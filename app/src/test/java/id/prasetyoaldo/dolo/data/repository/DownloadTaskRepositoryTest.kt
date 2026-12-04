@@ -1,0 +1,147 @@
+package id.prasetyoaldo.dolo.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import id.prasetyoaldo.dolo.data.download.crypto.EncryptedUrl
+import id.prasetyoaldo.dolo.data.download.crypto.UrlCipher
+import id.prasetyoaldo.dolo.data.local.database.DoloDatabase
+import id.prasetyoaldo.dolo.domain.model.DownloadRequest
+import id.prasetyoaldo.dolo.domain.model.DownloadStatus
+import id.prasetyoaldo.dolo.domain.model.MediaFormat
+import id.prasetyoaldo.dolo.domain.model.MediaType
+import java.util.Base64
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DownloadTaskRepositoryTest {
+    private lateinit var database: DoloDatabase
+    private lateinit var repository: DownloadTaskRepositoryImpl
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            DoloDatabase::class.java,
+        ).build()
+        repository = DownloadTaskRepositoryImpl(
+            dao = database.downloadTaskDao(),
+            urlCipher = FakeUrlCipher(),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun createEncryptsSourceUrlAndReturnsDomainTask() = runTest {
+        val request = request()
+
+        val task = repository.create(request)
+        val stored = database.downloadTaskDao().getById(task.id)
+
+        assertNotNull(stored)
+        assertFalse(stored!!.encryptedSourceUrl.contains("token"))
+        assertFalse(stored.encryptedSourceUrl == request.sourceUrl)
+        assertEquals(request.sourceUrl, task.sourceUrl)
+        assertEquals(DownloadStatus.QUEUED, task.status)
+        assertEquals("Video Contoh.mp4", task.displayName)
+    }
+
+    @Test
+    fun completeClearsSourceUrlAndStoresDestination() = runTest {
+        val task = repository.create(request())
+
+        val completed = repository.complete(
+            id = task.id,
+            destinationUri = "content://media/external/downloads/1",
+            displayName = "Video Contoh.mp4",
+            sizeBytes = 4_096L,
+            contentType = "video/mp4",
+            etag = "\"etag\"",
+            lastModified = "Wed, 21 Oct 2015 07:28:00 GMT",
+            completedAtEpochMillis = 99L,
+        )
+
+        assertTrue(completed)
+        val stored = repository.getById(task.id)
+        assertNotNull(stored)
+        assertEquals(DownloadStatus.COMPLETED, stored!!.status)
+        assertEquals("", stored.sourceUrl)
+        assertEquals("content://media/external/downloads/1", stored.destinationUri)
+        assertEquals(4_096L, stored.downloadedBytes)
+        assertEquals(99L, stored.completedAtEpochMillis)
+    }
+
+    @Test
+    fun recoverInterruptedReturnsQueuedAndRunningTasks() = runTest {
+        val queued = repository.create(request())
+        val running = repository.create(request())
+        repository.updateStatus(
+            id = running.id,
+            status = DownloadStatus.RUNNING,
+            error = null,
+            retryCount = 0,
+            updatedAtEpochMillis = 10L,
+        )
+
+        val recovered = repository.recoverInterrupted(updatedAtEpochMillis = 20L)
+
+        assertEquals(setOf(queued.id, running.id), recovered.map { it.id }.toSet())
+    }
+
+    @Test
+    fun clearSourceUrlRemovesEncryptedPayload() = runTest {
+        val task = repository.create(request())
+
+        assertTrue(repository.clearSourceUrl(task.id, updatedAtEpochMillis = 10L))
+
+        val stored = repository.getById(task.id)
+        assertNotNull(stored)
+        assertEquals("", stored!!.sourceUrl)
+        val entity = database.downloadTaskDao().getById(task.id)
+        assertEquals("", entity!!.encryptedSourceUrl)
+        assertEquals("", entity.urlIv)
+        assertEquals(0, entity.encryptionVersion)
+    }
+
+    @Test
+    fun deleteRemovesTask() = runTest {
+        val task = repository.create(request())
+
+        assertTrue(repository.delete(task.id))
+
+        assertNull(repository.getById(task.id))
+    }
+
+    private fun request() = DownloadRequest(
+        sourceUrl = "https://cdn.example.com/video.mp4?token=abc",
+        displayName = "Video Contoh",
+        sourceHost = "cdn.example.com",
+        mediaType = MediaType.VIDEO,
+        format = MediaFormat.MP4,
+        mimeType = "video/mp4",
+    )
+
+    private class FakeUrlCipher : UrlCipher {
+        override fun encrypt(plaintext: String): EncryptedUrl = EncryptedUrl(
+            ciphertext = Base64.getEncoder().encodeToString(plaintext.toByteArray()),
+            iv = "iv",
+            version = 1,
+        )
+
+        override fun decrypt(ciphertext: String, iv: String, version: Int): String =
+            String(Base64.getDecoder().decode(ciphertext))
+    }
+}

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.prasetyoaldo.dolo.R
+import id.prasetyoaldo.dolo.domain.model.MediaCandidate
 import id.prasetyoaldo.dolo.domain.model.ScraperMetadata
 import id.prasetyoaldo.dolo.domain.model.ScraperResult
 import id.prasetyoaldo.dolo.domain.model.ScraperStatus
@@ -38,6 +39,7 @@ fun DoloScraperResultCard(
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onDownloadCandidate: (MediaCandidate) -> Unit = {},
 ) {
     if (state.isLoading) {
         ScraperLoadingCard(onCancel = onCancel, modifier = modifier)
@@ -45,7 +47,12 @@ fun DoloScraperResultCard(
     }
 
     state.result?.let { result ->
-        ScraperResultCard(result = result, onRetry = onRetry, modifier = modifier)
+        ScraperResultCard(
+            result = result,
+            onRetry = onRetry,
+            modifier = modifier,
+            onDownloadCandidate = onDownloadCandidate,
+        )
     }
 }
 
@@ -97,6 +104,7 @@ private fun ScraperResultCard(
     result: ScraperResult,
     onRetry: () -> Unit,
     modifier: Modifier,
+    onDownloadCandidate: (MediaCandidate) -> Unit,
 ) {
     val copy = scraperStatusCopy(result.status)
     val metadata = result.metadata
@@ -163,7 +171,10 @@ private fun ScraperResultCard(
                 Spacer(modifier = Modifier.size(10.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.size(10.dp))
-                DoloMediaCandidatesSection(result = media)
+                DoloMediaCandidatesSection(
+                    result = media,
+                    onDownload = onDownloadCandidate,
+                )
             }
             Spacer(modifier = Modifier.size(10.dp))
             Text(
