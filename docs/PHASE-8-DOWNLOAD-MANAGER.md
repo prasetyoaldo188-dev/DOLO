@@ -213,6 +213,7 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
 - Tidak ada jaminan unduhan berhasil untuk semua platform; server dapat membatasi akses, mengubah URL, atau memakai DRM.
 - Instrumented test dijalankan pada emulator CI; pengujian perangkat fisik tetap diperlukan untuk perilaku OEM, MediaStore, dan pembatasan baterai tertentu.
 - Migration v1 ke v3 dan v2 ke v3 diuji dengan `MigrationTestHelper`; schema diekspor ke aset instrumented test.
+- `room-testing` 2.8.5 memerlukan `kotlinx-serialization-core` 1.8.1; BOM 1.8.1 di-pin agar Lifecycle yang membawa 1.7.3 tidak memicu `AbstractMethodError` saat helper memuat schema.
 - Antrean maksimal dua unduhan, recovery, serta lifecycle pause diuji melalui `DownloadCoordinatorTest`.
 - Notifikasi kanal, posting, pembatalan, dan aksi status diuji pada emulator Android.
 

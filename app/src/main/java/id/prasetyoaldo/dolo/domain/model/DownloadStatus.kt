@@ -39,6 +39,9 @@ enum class DownloadStatus {
             this == NEEDS_USER_ACTION ||
             this == INSUFFICIENT_STORAGE
 
+    val canCancel: Boolean
+        get() = this != COMPLETED && this != CANCELLED
+
     val requiresUserAction: Boolean
         get() = this == NEEDS_USER_ACTION
 

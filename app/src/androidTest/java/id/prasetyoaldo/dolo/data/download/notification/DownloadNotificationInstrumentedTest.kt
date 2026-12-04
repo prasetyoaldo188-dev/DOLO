@@ -4,7 +4,10 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,7 +17,6 @@ import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.model.MediaFormat
 import id.prasetyoaldo.dolo.domain.model.MediaType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,15 +42,24 @@ class DownloadNotificationInstrumentedTest {
     fun createsChannelAndPostsAndCancelsProgressNotification() {
         val systemManager = context.getSystemService(NotificationManager::class.java)
         assertNotNull(systemManager.getNotificationChannel(manager.channelId()))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertEquals(
+                PackageManager.PERMISSION_GRANTED,
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ),
+            )
+        }
 
         val task = task(DownloadStatus.DOWNLOADING)
         manager.notifyProgress(task)
 
         val notificationId = manager.notificationId(task.id)
-        assertTrue(systemManager.activeNotifications.any { it.id == notificationId })
+        awaitNotification(systemManager, notificationId, present = true)
 
         manager.cancel(task.id)
-        assertFalse(systemManager.activeNotifications.any { it.id == notificationId })
+        awaitNotification(systemManager, notificationId, present = false)
     }
 
     @Test
@@ -93,6 +104,23 @@ class DownloadNotificationInstrumentedTest {
         }
 
         context.sendBroadcast(intent)
+    }
+
+    private fun awaitNotification(
+        systemManager: NotificationManager,
+        notificationId: Int,
+        present: Boolean,
+    ) {
+        repeat(40) {
+            if (systemManager.activeNotifications.any { it.id == notificationId } == present) {
+                return
+            }
+            SystemClock.sleep(50)
+        }
+        assertEquals(
+            present,
+            systemManager.activeNotifications.any { it.id == notificationId },
+        )
     }
 
     private fun task(status: DownloadStatus) = DownloadTask(

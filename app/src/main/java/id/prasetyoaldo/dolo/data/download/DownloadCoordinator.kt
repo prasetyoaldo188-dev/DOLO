@@ -157,10 +157,10 @@ class DownloadCoordinator(
 
     suspend fun cancel(taskId: String) {
         val task = repository.getById(taskId) ?: return
-        if (task.status.isTerminal) return
+        if (!task.status.canCancel) return
         jobs.remove(taskId)?.cancelAndJoin()
         val latest = repository.getById(taskId) ?: return
-        if (latest.status.isTerminal) return
+        if (!latest.status.canCancel) return
         repository.updateStatus(
             id = taskId,
             status = DownloadStatus.CANCELLED,

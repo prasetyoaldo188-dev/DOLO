@@ -114,7 +114,7 @@ class DownloadNotificationManager(
                 actionIntent(task.id, ACTION_RETRY, 3),
             )
         }
-        if (!task.status.isTerminal) {
+        if (task.status.canCancel) {
             builder.addAction(
                 R.drawable.ic_download,
                 context.getString(R.string.download_action_cancel),

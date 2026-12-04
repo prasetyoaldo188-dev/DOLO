@@ -75,6 +75,41 @@ class DownloadCoordinatorTest {
     }
 
     @Test
+    fun cancelFailedTaskClearsSourceAndCancelsScheduling() = runTest {
+        val task = task("task-failed", DownloadStatus.FAILED)
+        val repository = FakeTaskRepository(task)
+        val scheduler = FakeScheduler()
+        val coordinator = coordinator(
+            repository = repository,
+            scheduler = scheduler,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.cancel(task.id)
+
+        assertEquals(DownloadStatus.CANCELLED, repository.tasks.getValue(task.id).status)
+        assertEquals("", repository.tasks.getValue(task.id).sourceUrl)
+        assertTrue(scheduler.cancelled.contains(task.id))
+    }
+
+    @Test
+    fun cancelCompletedTaskIsIgnored() = runTest {
+        val task = task("task-completed", DownloadStatus.COMPLETED)
+        val repository = FakeTaskRepository(task)
+        val scheduler = FakeScheduler()
+        val coordinator = coordinator(
+            repository = repository,
+            scheduler = scheduler,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.cancel(task.id)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(task.id).status)
+        assertTrue(scheduler.cancelled.isEmpty())
+    }
+
+    @Test
     fun recoveryReschedulesValidTaskAndFailsMissingSource() = runTest {
         val valid = task("task-valid", DownloadStatus.DOWNLOADING)
         val missing = task("task-missing", DownloadStatus.QUEUED).copy(sourceUrl = "")
