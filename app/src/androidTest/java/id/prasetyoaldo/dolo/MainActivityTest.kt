@@ -83,10 +83,20 @@ class MainActivityTest {
         composeTestRule
             .onNodeWithTag("theme-mode-dark")
             .performClick()
+        waitForDarkThemeSelected()
+        composeTestRule
+            .onNodeWithTag("theme-mode-dark")
             .assertIsSelected()
 
         composeTestRule.activityRule.scenario.recreate()
 
+        waitForDarkThemeSelected()
+        composeTestRule
+            .onNodeWithTag("theme-mode-dark")
+            .assertIsSelected()
+    }
+
+    private fun waitForDarkThemeSelected() {
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule
                 .onAllNodesWithTag("theme-mode-dark")
@@ -95,9 +105,5 @@ class MainActivityTest {
                     node.config.getOrNull(SemanticsProperties.Selected) == true
                 }
         }
-
-        composeTestRule
-            .onNodeWithTag("theme-mode-dark")
-            .assertIsSelected()
     }
 }
