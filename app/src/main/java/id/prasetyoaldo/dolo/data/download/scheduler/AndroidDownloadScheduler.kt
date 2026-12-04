@@ -43,17 +43,17 @@ class AndroidDownloadScheduler(
         val extras = Bundle().apply {
             putString(DownloadJobService.EXTRA_TASK_ID, task.id)
         }
-        val estimatedBytes = task.totalBytes
+        val estimatedBytes: Long = task.totalBytes
             ?.takeIf { it > 0L }
-            ?: JobInfo.NETWORK_BYTES_UNKNOWN
+            ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong()
         val builder = JobInfo.Builder(
             jobIdFor(task.id),
             ComponentName(context, DownloadJobService::class.java),
         )
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setUserInitiated(true)
-            .setEstimatedNetworkBytes(estimatedBytes)
-            .setTransferredNetworkBytes(task.downloadedBytes.coerceAtLeast(0L))
+            .setEstimatedNetworkBytes(estimatedBytes, 0L)
+            .setTransferredNetworkBytes(task.downloadedBytes.coerceAtLeast(0L), 0L)
             .setBackoffCriteria(JobInfo.BACKOFF_POLICY_EXPONENTIAL, 30_000L)
             .setExtras(extras)
             .setPersisted(false)
