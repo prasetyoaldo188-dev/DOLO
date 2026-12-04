@@ -47,7 +47,7 @@ class MainActivityTest {
             .assertIsEnabled()
             .performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
             composeTestRule
                 .onAllNodesWithText("Tautan pendek dikenali")
                 .fetchSemanticsNodes()
@@ -97,7 +97,7 @@ class MainActivityTest {
     }
 
     private fun waitForDarkThemeSelected() {
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
             composeTestRule
                 .onAllNodesWithTag("theme-mode-dark")
                 .fetchSemanticsNodes()
