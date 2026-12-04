@@ -3,8 +3,10 @@ package id.prasetyoaldo.dolo.data.download.storage
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.annotation.RequiresApi
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -29,6 +31,7 @@ internal interface MediaStoreGateway {
 internal class ContentResolverMediaStoreGateway(
     private val resolver: ContentResolver,
 ) : MediaStoreGateway {
+    @RequiresApi(Build.VERSION_CODES.Q)
     override fun insert(values: ContentValues): Uri? =
         resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
 
@@ -50,6 +53,7 @@ internal class ContentResolverMediaStoreGateway(
         return null
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     override fun nameExists(name: String, relativePath: String): Boolean {
         val projection = arrayOf(MediaStore.Downloads._ID)
         val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND " +
