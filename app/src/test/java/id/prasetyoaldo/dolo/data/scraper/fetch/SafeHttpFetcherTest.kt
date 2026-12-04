@@ -207,6 +207,7 @@ class SafeHttpFetcherTest {
         vararg responses: ScraperHttpResponse,
     ) : ScraperHttpTransport {
         private val delegate = FakeTransport(*responses)
+        val urls: List<HttpUrl> get() = delegate.urls
 
         override suspend fun get(url: HttpUrl, maxBodyBytes: Long): ScraperHttpResponse {
             dns.lookup(url.host)
