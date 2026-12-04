@@ -80,9 +80,9 @@ Phase 6.1 memperketat dua area tanpa menambah fitur baru.
 
 ### IPv6 Global Unicast policy
 
-- Alamat IPv6 hanya diterima jika berada di `2000::/3`.
+- Alamat IPv6 hanya diterima jika berada di `2000::/3`, kecuali NAT64 well-known `64:ff9b::/96` yang divalidasi melalui IPv4 embedded.
 - Pemeriksaan memakai operasi bit pada byte alamat, bukan pencocokan string.
-- Alamat di luar `2000::/3` langsung ditolak.
+- Alamat di luar `2000::/3` dan di luar NAT64 well-known langsung ditolak.
 - Alamat yang berada di dalam `2000::/3` tetapi termasuk prefix khusus tetap ditolak.
 
 Prefix khusus yang ditolak:
@@ -92,7 +92,7 @@ Prefix khusus yang ditolak:
 - `2002::/16` untuk seluruh ruang 6to4.
 - `3fff::/20`.
 - `2620:4f:8000::/48`.
-- Prefix non-global seperti `100::/64`, `5f00::/16`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`, `::/128`, dan `::1/128` tetap ditolak karena berada di luar `2000::/3`.
+- Prefix non-global seperti `100::/64`, `5f00::/16`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`, `::/128`, dan `::1/128` tetap ditolak karena berada di luar `2000::/3`; NAT64 well-known ditangani terpisah melalui validasi IPv4 embedded.
 
 Alamat global yang tetap diterima mencakup `2001:4860:4860::8888`, `2606:4700:4700::1111`, dan `2404:6800:4003::1`.
 

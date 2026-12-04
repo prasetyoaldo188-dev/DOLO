@@ -13,7 +13,7 @@ Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phas
 - Phase 5 — URL detection engine: implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
 - Phase 6 — Scraper engine: implemented. Setelah tautan valid, Beranda dapat mengambil metadata publik seperti judul, deskripsi, penulis, dan URL pratinjau melalui HTTPS. Hasil hanya berada di memori dan tidak disimpan.
 - Phase 6.1 — Security hardening: implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
-- Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak.
+- Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak. NAT64 `64:ff9b::/96` divalidasi melalui IPv4 embedded agar alamat publik tetap dapat diakses tanpa membuka SSRF.
 - Phase 7 - Media extractor: implemented. Beranda menampilkan kandidat video, audio, dan gambar dari Open Graph, Twitter Card, HTML, JSON-LD, dan data publik platform. URL divalidasi tanpa koneksi, DRM hanya dideteksi, dan manifest tidak diambil.
 - Phase 8 - Download manager: implemented. Media yang eligible dapat diunduh dengan validasi ulang URL/DNS/pengalihan, progres nyata, jeda/lanjutkan/coba lagi/batalkan, notifikasi, penyimpanan MediaStore/SAF, dan riwayat lokal. URL sumber aktif dienkripsi dengan Android Keystore.
 
