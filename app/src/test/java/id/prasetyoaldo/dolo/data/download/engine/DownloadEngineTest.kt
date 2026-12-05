@@ -653,7 +653,7 @@ class DownloadEngineTest {
         storage: FakeStorage,
         history: FakeHistoryRepository,
         response: DownloadHttpResponse,
-        transport: FakeTransport = FakeTransport(response),
+        transport: DownloadHttpTransport = FakeTransport(response),
     ) = DownloadEngine(
         repository = repository,
         historyRepository = history,

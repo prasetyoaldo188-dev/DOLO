@@ -433,7 +433,7 @@ class DownloadEngine(
             if (contentRange == null || contentRange.start != offset) {
                 resetForRestart(task, existingTarget, "Rentang respons tidak cocok.")
             }
-            val rangeEnd = contentRange?.end
+            val rangeEnd = contentRange.end
             if (rangeEnd != null && contentLength != null) {
                 val rangeLength = if (rangeEnd >= offset && rangeEnd - offset != Long.MAX_VALUE) {
                     rangeEnd - offset + 1L
