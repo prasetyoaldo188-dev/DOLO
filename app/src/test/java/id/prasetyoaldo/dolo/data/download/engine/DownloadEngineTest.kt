@@ -618,6 +618,34 @@ class DownloadEngineTest {
     }
 
     @Test
+    fun failedDownloadKeepsReferencesWhenCleanupFails() = runTest {
+        val repository = FakeTaskRepository(
+            task().copy(
+                destinationUri = "content://download/$taskId",
+                partialPath = "mem:$taskId",
+            ),
+        )
+        val storage = FakeStorage(deleteSucceeds = false)
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, ByteArray(0), "video/mp4"),
+            transport = ThrowingTransport(
+                DownloadFailure(DownloadError.EXPIRED_LINK, "tautan kedaluwarsa"),
+            ),
+        )
+
+        engine.execute(taskId)
+
+        val failed = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.NEEDS_USER_ACTION, failed.status)
+        assertEquals("content://download/$taskId", failed.destinationUri)
+        assertEquals("mem:$taskId", failed.partialPath)
+        assertTrue(storage.deletedTargets > 0)
+    }
+
+    @Test
     fun cancellationBeforeFinalizeLeavesNoFinalArtifact() = runTest {
         val repository = FakeTaskRepository(task())
         val storage = FakeStorage()
@@ -820,6 +848,7 @@ class DownloadEngineTest {
         private val availableError: IOException? = null,
         private val availableSequence: List<Long>? = null,
         private val writeError: IOException? = null,
+        private val deleteSucceeds: Boolean = true,
     ) : DownloadStorage {
         val files = mutableMapOf<String, ByteArrayOutputStream>()
         val finalized = mutableMapOf<String, ByteArrayOutputStream>()
@@ -908,8 +937,9 @@ class DownloadEngineTest {
             return finalized[id]?.size()?.toLong()?.takeIf { it > 0L }
         }
 
-        override suspend fun delete(target: DownloadStorageTarget) {
+        override suspend fun delete(target: DownloadStorageTarget): Boolean {
             deletedTargets += 1
+            if (!deleteSucceeds) return false
             target.partialPath
                 ?.takeIf { it.startsWith("mem:") }
                 ?.removePrefix("mem:")
@@ -918,6 +948,7 @@ class DownloadEngineTest {
                 files.remove(key)
                 finalized.remove(key)
             }
+            return true
         }
 
         private fun bytesFor(target: DownloadStorageTarget): ByteArray {
@@ -1049,6 +1080,8 @@ class DownloadEngineTest {
 
         override suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask> =
             emptyList()
+
+        override suspend fun getCancelledWithArtifacts(): List<DownloadTask> = emptyList()
 
         override suspend fun clearAll() = tasks.clear()
 

@@ -50,7 +50,7 @@ jobs:
 
       - name: Export Room schema
         run: |
-          SCHEMA=app/schemas/id.prasetyoaldo.dolo.data.local.database.DoloDatabase/3.json
+          SCHEMA=app/schemas/id.prasetyoaldo.dolo.data.local.database.DoloDatabase/4.json
           if [ ! -f "$SCHEMA" ]; then
             ./gradlew --no-daemon :app:kspDebugKotlin --rerun-tasks
           fi

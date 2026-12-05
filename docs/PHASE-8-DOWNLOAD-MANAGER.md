@@ -15,7 +15,7 @@ Yang didukung:
 - Notifikasi progres dan aksi unduhan.
 - Riwayat file selesai di layar File Saya.
 - Ekspor file melalui Storage Access Framework.
-- Migrasi Room non-destruktif dari versi 1 ke versi 2 dan versi 2 ke versi 3.
+- Migrasi Room non-destruktif dari versi 1 ke versi 4 melalui `MIGRATION_1_2`, `MIGRATION_2_3`, dan `MIGRATION_3_4`.
 - Pencegahan duplikat atomik berdasarkan URL ternormalisasi, format, dan jenis media.
 - Deteksi kapasitas penyimpanan sebelum dan selama transfer.
 - Status `NEEDS_USER_ACTION` untuk tautan kedaluwarsa atau akses yang dibatasi server.
@@ -179,12 +179,13 @@ Yang sengaja tidak didukung:
 
 ## Room migration
 
-Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
+Database `dolo_local.db` naik dari versi 1 ke versi 2, versi 3, lalu versi 4.
 
 - `MIGRATION_1_2` membuat `download_tasks` tanpa menghapus data lama.
 - `MIGRATION_2_3` menambahkan kolom nullable `dedupKey`, indeks unik, dan menormalkan status lama `RUNNING` menjadi `DOWNLOADING`.
+- `MIGRATION_3_4` membuat tabel outbox `download_cleanup` untuk niat pembersihan file/riwayat/task yang tahan process death.
 - Task lama tetap dapat dipulihkan; `dedupKey` null tidak menghalangi migrasi.
-- Schema Room v1, v2, dan v3 diekspor ke `app/schemas` dan diunggah sebagai artifact CI.
+- Schema Room v1, v2, v3, dan v4 diekspor ke `app/schemas` dan diunggah sebagai artifact CI.
 
 ## Error yang ditampilkan
 
@@ -208,14 +209,16 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
 - JobScheduler tetap tunduk pada kuota sistem; unduhan besar bisa dijeda oleh sistem.
 - Job user-initiated tidak dipaksakan menjadi persisted karena aturan reboot Android. Setelah reboot, unduhan yang belum selesai dipulihkan saat aplikasi dibuka kembali, bukan dijamin berjalan di latar belakang tanpa membuka aplikasi.
 - Proses yang dimatikan paksa dapat meninggalkan task aktif; task tersebut dikembalikan ke `QUEUED` saat aplikasi dibuka. Jika file akhir sudah selesai dipublikasikan tetapi status/riwayat belum tersimpan, eksekusi berikutnya memverifikasi ukuran dan signature lalu menyelesaikan tanpa mengunduh ulang; artefak akhir rusak dihapus dan diunduh ulang.
+- Admission job memeriksa status task di bawah `Mutex` per task dan hanya menjalankan task yang masih `QUEUED`. Job duplikat mengembalikan `Job` aktif yang sama; job yang datang setelah pause, cancel, delete, atau recovery tidak dapat menjalankan transfer basi.
 - Pause mempertahankan file sementara dan tujuan yang dapat dilanjutkan; cancel menghapus file, riwayat, tujuan, progres, dan URL sumber. Pada Android 8-9 file tujuan akhir dicadangkan saat prepare dan `.part` dihapus setelah salinan terverifikasi; pada Android 10+ `IS_PENDING` menjadi penanda commit.
+- Niat pembersihan disimpan lebih dulu di tabel outbox `download_cleanup` (Room v4) sebelum penghapusan. `DownloadStorage.delete` mengembalikan `Boolean` dan diverifikasi melalui MediaStore/FileProvider; referensi tujuan/progres hanya dikosongkan setelah file, riwayat, dan task (untuk delete) terkonfirmasi. Outbox diproses ulang saat aplikasi dibuka, termasuk task `CANCELLED` yang masih memegang artefak.
 - File yang gagal dapat di-retry selama URL sumber masih tersedia.
 - URL bertanda tangan yang kedaluwarsa menjadi `NEEDS_USER_ACTION` dan harus diambil ulang dari metadata atau tautan publik baru.
 - Tidak ada jaminan unduhan berhasil untuk semua platform; server dapat membatasi akses, mengubah URL, atau memakai DRM.
 - Instrumented test dijalankan pada emulator CI; pengujian perangkat fisik tetap diperlukan untuk perilaku OEM, MediaStore, dan pembatasan baterai tertentu.
-- Migration v1 ke v3 dan v2 ke v3 diuji dengan `MigrationTestHelper`; schema diekspor ke aset instrumented test.
+- Migration v1 ke v4, v2 ke v4, dan v3 ke v4 diuji dengan `MigrationTestHelper`; schema 1-4 diekspor ke aset instrumented test.
 - `room-testing` 2.8.5 memerlukan `kotlinx-serialization-core` 1.8.1; BOM 1.8.1 di-pin agar Lifecycle yang membawa 1.7.3 tidak memicu `AbstractMethodError` saat helper memuat schema.
-- Antrean maksimal dua unduhan, recovery, serta lifecycle pause diuji melalui `DownloadCoordinatorTest`.
+- Antrean maksimal dua unduhan, admission job, recovery, lifecycle pause/cancel/delete, dan pemrosesan ulang outbox diuji melalui `DownloadCoordinatorTest`.
 - Notifikasi kanal, posting, pembatalan, dan aksi status diuji pada emulator Android.
 
 ## Verifikasi yang disarankan

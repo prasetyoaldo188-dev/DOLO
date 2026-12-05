@@ -24,6 +24,7 @@ import id.prasetyoaldo.dolo.data.media.MediaUrlValidator
 import id.prasetyoaldo.dolo.data.media.PlatformMediaExtractorRegistry
 import id.prasetyoaldo.dolo.data.network.connectivity.AndroidNetworkMonitor
 import id.prasetyoaldo.dolo.data.network.http.DoloHttpClient
+import id.prasetyoaldo.dolo.data.repository.DownloadCleanupRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.DownloadHistoryRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.DownloadTaskRepositoryImpl
 import id.prasetyoaldo.dolo.data.repository.NetworkConnectivityRepositoryImpl
@@ -68,6 +69,7 @@ class AppContainer(context: Context) {
     private val downloadStorage = AndroidDownloadStorage(applicationContext)
     val downloadFileExporter = DownloadFileExporter(applicationContext)
     private val downloadScheduler = AndroidDownloadScheduler(applicationContext)
+    val downloadCleanupRepository = DownloadCleanupRepositoryImpl(database.downloadCleanupDao())
 
     private val downloadEngine = DownloadEngine(
         repository = downloadTaskRepository,
@@ -76,6 +78,7 @@ class AppContainer(context: Context) {
         transport = OkHttpDownloadTransport(DownloadHttpClient.create()),
         notifier = downloadNotificationManager,
         userAgent = "DOLO/${BuildConfig.VERSION_NAME} (+https://github.com/prasetyoaldo188-dev/DOLO)",
+        cleanupRepository = downloadCleanupRepository,
     )
 
     val downloadCoordinator = DownloadCoordinator(
@@ -85,6 +88,7 @@ class AppContainer(context: Context) {
         scheduler = downloadScheduler,
         notifier = downloadNotificationManager,
         executor = downloadEngine,
+        cleanupRepository = downloadCleanupRepository,
     )
 
     fun recoverDownloads() {

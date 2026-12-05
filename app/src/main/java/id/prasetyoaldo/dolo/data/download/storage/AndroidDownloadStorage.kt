@@ -138,17 +138,33 @@ class AndroidDownloadStorage internal constructor(
         return null
     }
 
-    override suspend fun delete(target: DownloadStorageTarget) {
-        target.partialPath?.let { path ->
-            runCatching { File(path).delete() }
-        }
-        target.destinationUri?.let { value -> Uri.parse(value) }?.let { uri ->
-            if (uri.authority == "${context.packageName}.fileprovider") {
-                fileExporter.delete(uri)
-            } else {
-                runCatching { mediaStore.delete(uri) }
-            }
-        }
+    override suspend fun delete(target: DownloadStorageTarget): Boolean {
+        val partialCleared = target.partialPath?.let { path ->
+            runCatching {
+                val file = File(path)
+                !file.exists() || (file.delete() && !file.exists())
+            }.getOrDefault(false)
+        } ?: true
+
+        val destinationCleared = target.destinationUri
+            ?.let { value -> Uri.parse(value) }
+            ?.let { uri ->
+                if (uri.authority == "${context.packageName}.fileprovider") {
+                    fileExporter.delete(uri)
+                } else {
+                    deleteMediaStore(uri)
+                }
+            } ?: true
+
+        return partialCleared && destinationCleared
+    }
+
+    private fun deleteMediaStore(uri: Uri): Boolean {
+        val presentBefore = runCatching { mediaStore.exists(uri) }.getOrNull()
+        if (presentBefore == false) return true
+        runCatching { mediaStore.delete(uri) }
+        val presentAfter = runCatching { mediaStore.exists(uri) }.getOrNull()
+        return presentAfter == false
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

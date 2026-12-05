@@ -3,6 +3,7 @@ package id.prasetyoaldo.dolo.data.download.storage
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.OpenableColumns
 import java.io.File
 
 class DownloadFileExporter(
@@ -25,7 +26,8 @@ class DownloadFileExporter(
         if (isFileProviderUri(uri)) {
             deleteFileProviderUri(uri)
         } else {
-            resolver.delete(uri, null, null) >= 0
+            resolver.delete(uri, null, null)
+            !exists(uri)
         }
     }.getOrDefault(false)
 
@@ -47,8 +49,14 @@ class DownloadFileExporter(
 
     private fun deleteFileProviderUri(uri: Uri): Boolean {
         val file = resolve(uri) ?: return false
-        return !file.exists() || file.delete()
+        if (!file.exists()) return true
+        return file.delete() && !file.exists()
     }
+
+    private fun exists(uri: Uri): Boolean = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor -> cursor.moveToFirst() }
+    }.getOrDefault(true)
 
     private fun fileProviderRoot(name: String): File? {
         val external = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)

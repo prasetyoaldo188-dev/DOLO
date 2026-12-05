@@ -17,6 +17,8 @@ internal interface MediaStoreGateway {
 
     fun delete(uri: Uri): Int
 
+    fun exists(uri: Uri): Boolean?
+
     fun querySize(uri: Uri): Long?
 
     fun isPending(uri: Uri): Boolean?
@@ -41,6 +43,14 @@ internal class ContentResolverMediaStoreGateway(
         resolver.update(uri, values, null, null)
 
     override fun delete(uri: Uri): Int = resolver.delete(uri, null, null)
+
+    override fun exists(uri: Uri): Boolean? = runCatching {
+        val projection = arrayOf("_id")
+        resolver.query(uri, projection, null, null, null)?.use { cursor ->
+            return@runCatching cursor.moveToFirst()
+        }
+        null
+    }.getOrNull()
 
     override fun querySize(uri: Uri): Long? = runCatching {
         val projection = arrayOf(OpenableColumns.SIZE)

@@ -41,5 +41,5 @@ interface DownloadStorage {
         expectedSize: Long,
     ): Long?
 
-    suspend fun delete(target: DownloadStorageTarget)
+    suspend fun delete(target: DownloadStorageTarget): Boolean
 }

@@ -155,6 +155,11 @@ Pada `DownloadCoordinatorTest` (siklus hidup):
 - `cancelCompletedTaskLeavesHistoryAndArtifact` — cancel pada task selesai tidak menghapus apa pun.
 - `pauseAfterCompletionKeepsCompleted`, `pauseThenCancelEndsCancelled`, `concurrentPauseAndCancelEndsCancelled` — transisi pause/cancel konsisten.
 - `resumeAfterPauseSchedulesOnlyOnce` — resume berulang hanya menjadwalkan sekali.
+- `startJobIgnoresTasksThatAreNotQueued`, `startJobDuringPauseIsRejected`, `startJobDuringCancelIsRejected`, `startJobAfterDeleteIsRejected` — admission menolak status/job basi.
+- `duplicateStartJobReturnsTheSameActiveJob`, `recoveryDoesNotDuplicateAnActiveJob` — tidak ada eksekusi ganda.
+- `cancelStorageFailureKeepsReferencesAndPendingCleanup`, `cancelHistoryFailureKeepsReferencesAndPendingCleanup` — referensi tidak dikosongkan sebelum pembersihan terkonfirmasi.
+- `cancelledCleanupIsReprocessedAfterProcessDeath`, `deleteCleanupIsReprocessedAfterProcessDeath`, `deleteFailureAfterHistoryRemovalKeepsTaskAndCleanup` — outbox dipulihkan setelah kegagalan/process death.
+- `cancelledTaskWithoutOutboxIsRepairedOnRecovery`, `cleanupRecoveryIsIdempotent` — pembersihan lama dipulihkan dan aman diulang.
 
 Pada `PlatformMediaExtractorsTest`:
 
@@ -176,6 +181,20 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 
 **Batas.** Rekonsiliasi riwayat untuk data lama yang sudah terlanjur tidak konsisten tidak dijalankan otomatis. Perilaku MediaStore/FileProvider tetap perlu diverifikasi pada perangkat Android 10+ dan 8-9.
 
+## Pengerasan admission job dan pembersihan persisten
+
+**Temuan.** `startJob` hanya memeriksa job aktif di map, tanpa memeriksa status task di database. Job JobScheduler/foreground service yang terlambat dapat menjalankan task yang sudah `PAUSED`, `CANCELLED`, `COMPLETED`, atau sudah dihapus. Di sisi lain, `DownloadStorage.delete` tidak mengembalikan hasil, sehingga cancel/delete/`markFailed` dan jalur reset engine dapat mengosongkan `destinationUri`/`partialPath` meskipun penghapusan file gagal atau proses mati di tengah pembersihan. Hasilnya adalah artefak yatim dan referensi yang tidak lagi dapat dipulihkan.
+
+**Perbaikan.**
+
+- `startJob` mendaftarkan `Job` lazy, lalu melakukan admission di bawah `Mutex` per task: hanya status `QUEUED` yang dijalankan, dan job hanya berjalan jika masih menjadi job aktif untuk task tersebut. Job lama yang kalah balapan tidak dapat mengubah task baru.
+- `DownloadStorage.delete` mengembalikan `Boolean`; MediaStore diverifikasi dengan query keberadaan sebelum/sesudah delete, FileProvider diverifikasi dari keberadaan file, dan partial diverifikasi setelah delete. `DownloadFileExporter.delete` juga memverifikasi hasil delete.
+- Tabel outbox `download_cleanup` (Room v4, migrasi 3-4) menyimpan niat pembersihan (`deleteHistory`, `deleteTask`, `clearSourceUrl`, referensi artefak) sebelum file disentuh. `DownloadCleanupManager` menghapus file, riwayat, lalu referensi/task hanya setelah setiap langkah terkonfirmasi; kegagalan menyisakan outbox dan referensi untuk dicoba lagi.
+- `cancel`, `delete`, `markFailed`, dan jalur reset engine memakai manajer ini; `recoverInterrupted` memproses ulang outbox dan memindai task `CANCELLED` yang masih memegang artefak. Delete dan cancel yang gagal kini melaporkan kegagalan, bukan mengosongkan referensi secara diam-diam.
+- `FilesScreen` menyerahkan delete ke coordinator sehingga file, riwayat, dan task dibersihkan melalui jalur yang sama.
+
+**Batas.** Outbox menjamin niat pembersihan bertahan, bukan menjamin MediaStore/FileProvider selalu berhasil; kegagalan permanen akan dicoba lagi saat aplikasi berikutnya dibuka. Rekonsiliasi riwayat lama yang sudah tidak konsisten tetap tidak dijalankan otomatis.
+
 ## Perilaku yang diharapkan setelah perbaikan
 
 - Unduhan tidak pernah berjalan jika kapasitas tidak dapat diperiksa atau tidak mencukupi.
@@ -191,7 +210,7 @@ Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid,
 - Verifikasi build, unit test, lint, dan kompilasi instrumented test dijalankan di CI. Eksekusi `connectedDebugAndroidTest` harus dilakukan lokal pada perangkat atau emulator dengan akselerasi perangkat keras. Runner GitHub-hosted Linux yang dipakai sebelumnya tidak mengekspos `/dev/kvm`; log job berhenti dengan `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused` setelah 25 detik.
 - Dependency review belum diaktifkan karena repository belum memiliki snapshot dependency graph Gradle. Untuk mengaktifkannya, tambahkan workflow `gradle/actions/dependency-submission` pada push ke `main` dan pull request, lalu tambahkan job dependency review yang menunggu snapshot tersedia.
 - Perubahan perilaku penyimpanan bergantung pada implementasi MediaStore perangkat; verifikasi perangkat Android 10+ dan Android 8-9 tetap diperlukan, termasuk pembacaan file pending sebelum publikasi.
-- Rekonsiliasi otomatis riwayat untuk data lama tidak ditambahkan karena dapat menghidupkan kembali entri yang sengaja dihapus pengguna. Perbaikan difokuskan pada jalur sukses baru.
+- Rekonsiliasi otomatis riwayat untuk data lama yang tidak konsisten tetap tidak ditambahkan karena dapat menghidupkan kembali entri yang sengaja dihapus pengguna. Yang dipulihkan hanya niat pembersihan yang tercatat dan task `CANCELLED` yang masih memegang artefak.
 - Izin GitHub, branch protection, signed commits, dan GitHub Releases berada di luar kode dan tidak diklaim berubah.
 
 ## Cara memverifikasi

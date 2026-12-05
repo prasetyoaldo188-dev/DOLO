@@ -60,7 +60,11 @@ class DoloDatabaseTest {
             createVersionTwoDatabase(databaseFile)
 
             val database = Room.databaseBuilder(context, DoloDatabase::class.java, databaseName)
-                .addMigrations(DoloDatabase.MIGRATION_1_2, DoloDatabase.MIGRATION_2_3)
+                .addMigrations(
+                    DoloDatabase.MIGRATION_1_2,
+                    DoloDatabase.MIGRATION_2_3,
+                    DoloDatabase.MIGRATION_3_4,
+                )
                 .build()
             val task = kotlinx.coroutines.runBlocking {
                 database.downloadTaskDao().getById("legacy-running")

@@ -1,5 +1,7 @@
 package id.prasetyoaldo.dolo.data.download.engine
 
+import id.prasetyoaldo.dolo.data.download.DownloadCleanupManager
+import id.prasetyoaldo.dolo.data.download.DownloadCleanupRepository
 import id.prasetyoaldo.dolo.data.download.DownloadContentValidation
 import id.prasetyoaldo.dolo.data.download.DownloadContentValidator
 import id.prasetyoaldo.dolo.data.download.DownloadFileNameSanitizer
@@ -27,9 +29,11 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -45,8 +49,18 @@ class DownloadEngine(
     private val signatureValidator: MediaSignatureValidator = MediaSignatureValidator(),
     private val retryPolicy: DownloadRetryPolicy = DownloadRetryPolicy(),
     private val userAgent: String = "DOLO",
+    cleanupRepository: DownloadCleanupRepository? = null,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) : DownloadTaskExecutor {
+    private val cleanup = cleanupRepository?.let { cleanupStore ->
+        DownloadCleanupManager(
+            repository = repository,
+            historyRepository = historyRepository,
+            storage = storage,
+            cleanupRepository = cleanupStore,
+            currentTimeMillis = currentTimeMillis,
+        )
+    }
     override suspend fun execute(taskId: String) {
         val initial = repository.getById(taskId) ?: return
         if (initial.status != DownloadStatus.QUEUED) return
@@ -99,7 +113,10 @@ class DownloadEngine(
             updatedAtEpochMillis = completedAt,
         )
         if (!destinationSaved) {
-            runCatching { storage.delete(storedTarget(artifact.stored)) }
+            deleteArtifact(
+                target = storedTarget(artifact.stored),
+                task = repository.getById(taskId),
+            )
             throw DownloadFailure(DownloadError.STORAGE_ERROR, "Tujuan unduhan tidak dapat disimpan.")
         }
         val completedTask = repository.getById(taskId)
@@ -110,7 +127,10 @@ class DownloadEngine(
             throw cancellation
         } catch (error: Throwable) {
             runCatching { historyRepository.delete(taskId) }
-            runCatching { storage.delete(storedTarget(artifact.stored)) }
+            deleteArtifact(
+                target = storedTarget(artifact.stored),
+                task = repository.getById(taskId),
+            )
             throw DownloadFailure(
                 error = DownloadError.STORAGE_ERROR,
                 message = "Riwayat unduhan tidak dapat disimpan.",
@@ -128,7 +148,10 @@ class DownloadEngine(
         )
         if (!didComplete) {
             runCatching { historyRepository.delete(taskId) }
-            runCatching { storage.delete(storedTarget(artifact.stored)) }
+            deleteArtifact(
+                target = storedTarget(artifact.stored),
+                task = repository.getById(taskId),
+            )
             throw DownloadFailure(DownloadError.STORAGE_ERROR, "Status unduhan tidak tersimpan.")
         }
         val completed = repository.getById(taskId) ?: completedTask
@@ -170,7 +193,7 @@ class DownloadEngine(
                     lastModified = task.lastModified,
                 )
             }
-            runCatching { storage.delete(target) }
+            deleteArtifact(target, task)
             resetDestination(task)
             return null
         }
@@ -194,7 +217,7 @@ class DownloadEngine(
             throw storageFailure(error, "File unduhan tidak dapat dibaca.")
         }
         if (signatureValidator.validate(prefix, task.format, task.mediaType) != MediaSignatureResult.VALID) {
-            runCatching { storage.delete(target) }
+            deleteArtifact(target, task)
             resetDestination(task)
             return null
         }
@@ -205,7 +228,7 @@ class DownloadEngine(
                 sizeBytes = actual,
             )
         } catch (error: IOException) {
-            runCatching { storage.delete(target) }
+            deleteArtifact(target, task)
             resetDestination(task)
             return null
         }
@@ -364,7 +387,7 @@ class DownloadEngine(
 
                     416 -> {
                         existingTarget?.let { target ->
-                            runCatching { storage.delete(target) }
+                            deleteArtifact(target, task)
                         }
                         resetDestination(task)
                         throw DownloadFailure(
@@ -504,7 +527,7 @@ class DownloadEngine(
             updatedAtEpochMillis = currentTimeMillis(),
         )
         if (!destinationSaved) {
-            runCatching { storage.delete(target) }
+            deleteArtifact(target, task)
             throw DownloadFailure(
                 error = DownloadError.STORAGE_ERROR,
                 message = "Tujuan unduhan tidak dapat disimpan.",
@@ -616,7 +639,7 @@ class DownloadEngine(
             throw storageFailure(error, "File unduhan tidak dapat dibaca.")
         }
         if (signatureValidator.validate(prefix, task.format, task.mediaType) != MediaSignatureResult.VALID) {
-            runCatching { storage.delete(target) }
+            deleteArtifact(target, task)
             resetDestination(task)
             throw DownloadFailure(
                 error = DownloadError.CONTENT_SIGNATURE_MISMATCH,
@@ -651,13 +674,35 @@ class DownloadEngine(
         )
     }
 
+    private suspend fun deleteArtifact(
+        target: DownloadStorageTarget,
+        task: DownloadTask?,
+    ) {
+        val cleared = runCatching { storage.delete(target) }.getOrDefault(false)
+        if (cleared) return
+        val manager = cleanup ?: return
+        val owner = task ?: return
+        withContext(NonCancellable) {
+            runCatching {
+                manager.enqueue(
+                    task = owner.copy(
+                        destinationUri = target.destinationUri,
+                        partialPath = target.partialPath,
+                    ),
+                    deleteTask = false,
+                    clearSourceUrl = false,
+                )
+            }
+        }
+    }
+
     private suspend fun resetForRestart(
         task: DownloadTask,
         target: DownloadStorageTarget?,
         reason: String,
     ): Nothing {
         target?.let { storageTarget ->
-            runCatching { storage.delete(storageTarget) }
+            deleteArtifact(storageTarget, task)
         }
         resetDestination(task)
         throw RestartDownloadException(reason)
@@ -775,28 +820,51 @@ class DownloadEngine(
         )
         if (!updated) return
 
-        runCatching { historyRepository.delete(task.id) }
-        val target = targetFor(current)
-        if (target != null) {
-            runCatching { storage.delete(target) }
+        val manager = cleanup
+        if (manager != null) {
+            val queued = withContext(NonCancellable) {
+                runCatching {
+                    manager.enqueue(
+                        task = current,
+                        deleteTask = false,
+                        clearSourceUrl = false,
+                    )
+                }.getOrDefault(false)
+            }
+            if (queued) {
+                withContext(NonCancellable) {
+                    runCatching { manager.process(task.id) }
+                }
+                repository.getById(task.id)?.let(notifier::notifyFailed)
+                return
+            }
         }
-        val now = currentTimeMillis()
-        repository.updateDestination(
-            id = task.id,
-            destinationUri = null,
-            partialPath = null,
-            displayName = current.displayName,
-            updatedAtEpochMillis = now,
-        )
-        repository.updateProgress(
-            id = task.id,
-            downloadedBytes = 0L,
-            totalBytes = null,
-            etag = null,
-            lastModified = null,
-            contentType = null,
-            updatedAtEpochMillis = now,
-        )
+
+        withContext(NonCancellable) {
+            val target = targetFor(current)
+            val storageCleared = target?.let { storageTarget ->
+                runCatching { storage.delete(storageTarget) }.getOrDefault(false)
+            } ?: true
+            if (!storageCleared) return@withContext
+            runCatching { historyRepository.delete(task.id) }
+            val now = currentTimeMillis()
+            repository.updateDestination(
+                id = task.id,
+                destinationUri = null,
+                partialPath = null,
+                displayName = current.displayName,
+                updatedAtEpochMillis = now,
+            )
+            repository.updateProgress(
+                id = task.id,
+                downloadedBytes = 0L,
+                totalBytes = null,
+                etag = null,
+                lastModified = null,
+                contentType = null,
+                updatedAtEpochMillis = now,
+            )
+        }
         repository.getById(task.id)?.let(notifier::notifyFailed)
     }
 

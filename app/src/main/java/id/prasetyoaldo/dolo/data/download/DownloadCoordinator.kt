@@ -4,18 +4,19 @@ import id.prasetyoaldo.dolo.data.download.engine.DownloadFailure
 import id.prasetyoaldo.dolo.data.download.notification.DownloadNotifier
 import id.prasetyoaldo.dolo.data.download.scheduler.DownloadScheduler
 import id.prasetyoaldo.dolo.data.download.storage.DownloadStorage
-import id.prasetyoaldo.dolo.data.download.storage.DownloadStorageTarget
 import id.prasetyoaldo.dolo.domain.model.DownloadError
 import id.prasetyoaldo.dolo.domain.model.DownloadRequest
 import id.prasetyoaldo.dolo.domain.model.DownloadStatus
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,11 +36,19 @@ class DownloadCoordinator(
     private val scheduler: DownloadScheduler,
     private val notifier: DownloadNotifier,
     private val executor: DownloadTaskExecutor,
+    cleanupRepository: DownloadCleanupRepository,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val taskLocks = ConcurrentHashMap<String, Mutex>()
     private val downloadSlots = Semaphore(MAX_CONCURRENT_DOWNLOADS)
+    private val cleanup = DownloadCleanupManager(
+        repository = repository,
+        historyRepository = historyRepository,
+        storage = storage,
+        cleanupRepository = cleanupRepository,
+        currentTimeMillis = currentTimeMillis,
+    )
 
     private suspend fun <T> withTaskLock(taskId: String, block: suspend () -> T): T {
         val lock = taskLocks.computeIfAbsent(taskId) { Mutex() }
@@ -75,6 +84,12 @@ class DownloadCoordinator(
             val job = scope.launch(start = CoroutineStart.LAZY) {
                 val self = coroutineContext[Job]
                 try {
+                    val admitted = withTaskLock(taskId) {
+                        if (jobs[taskId] !== self) return@withTaskLock false
+                        val task = repository.getById(taskId)
+                        task?.status == DownloadStatus.QUEUED
+                    }
+                    if (!admitted) return@launch
                     downloadSlots.withPermit {
                         executor.execute(taskId)
                     }
@@ -176,41 +191,33 @@ class DownloadCoordinator(
             jobs.remove(taskId)?.cancelAndJoin()
             val latest = repository.getById(taskId) ?: return@withTaskLock
             if (!latest.status.canCancel) return@withTaskLock
-            repository.updateStatus(
+            val cancelled = repository.updateStatus(
                 id = taskId,
                 status = DownloadStatus.CANCELLED,
                 error = null,
                 retryCount = latest.retryCount,
                 updatedAtEpochMillis = currentTimeMillis(),
             )
+            if (!cancelled && repository.getById(taskId)?.status != DownloadStatus.CANCELLED) {
+                return@withTaskLock
+            }
             cancelSafely(taskId)
-            withContext(Dispatchers.IO) {
-                runCatching { storage.delete(targetFor(latest)) }
-                runCatching { historyRepository.delete(taskId) }
+            val queued = cleanup.enqueue(
+                task = latest,
+                deleteTask = false,
+                clearSourceUrl = true,
+            )
+            if (!queued) {
+                throw IOException("Pembersihan unduhan belum dapat disimpan.")
             }
-            val now = currentTimeMillis()
-            runCatching {
-                repository.updateDestination(
-                    id = taskId,
-                    destinationUri = null,
-                    partialPath = null,
-                    displayName = latest.displayName,
-                    updatedAtEpochMillis = now,
-                )
-            }
-            runCatching {
-                repository.updateProgress(
-                    id = taskId,
-                    downloadedBytes = 0L,
-                    totalBytes = null,
-                    etag = null,
-                    lastModified = null,
-                    contentType = null,
-                    updatedAtEpochMillis = now,
-                )
-            }
-            runCatching { repository.clearSourceUrl(taskId, now) }
+            runCatching { repository.clearSourceUrl(taskId, currentTimeMillis()) }
             notifier.cancel(taskId)
+            val cleared = withContext(NonCancellable + Dispatchers.IO) {
+                cleanup.process(taskId)
+            }
+            if (!cleared) {
+                throw IOException("File unduhan belum dapat dibersihkan.")
+            }
         }
     }
 
@@ -221,17 +228,37 @@ class DownloadCoordinator(
             val latest = repository.getById(taskId) ?: task
             cancelSafely(taskId)
             if (latest != null) {
-                withContext(Dispatchers.IO) {
-                    runCatching { storage.delete(targetFor(latest)) }
+                val queued = cleanup.enqueue(
+                    task = latest,
+                    deleteTask = true,
+                    clearSourceUrl = true,
+                )
+                if (!queued) {
+                    throw IOException("Pembersihan unduhan belum dapat disimpan.")
                 }
             }
-            runCatching { historyRepository.delete(taskId) }
-            runCatching { repository.delete(taskId) }
+            val cleared = withContext(NonCancellable + Dispatchers.IO) {
+                cleanup.process(taskId)
+            }
+            if (!cleared) {
+                throw IOException("File unduhan belum dapat dihapus.")
+            }
             notifier.cancel(taskId)
         }
     }
 
     suspend fun recoverInterrupted() {
+        withContext(NonCancellable + Dispatchers.IO) {
+            cleanup.processAll()
+        }
+        repository.getCancelledWithArtifacts().forEach { task ->
+            val queued = cleanup.enqueueIfAbsent(task = task, clearSourceUrl = true)
+            if (queued) {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    cleanup.process(task.id)
+                }
+            }
+        }
         val interrupted = repository.recoverInterrupted(currentTimeMillis())
         interrupted.forEach { task ->
             if (activeJob(task.id)?.isActive == true) return@forEach
@@ -281,14 +308,6 @@ class DownloadCoordinator(
     }
 
     fun activeJob(taskId: String): Job? = jobs[taskId]
-
-    private fun targetFor(task: DownloadTask): DownloadStorageTarget =
-        DownloadStorageTarget(
-            destinationUri = task.destinationUri,
-            partialPath = task.partialPath,
-            displayName = task.displayName,
-            existingBytes = task.downloadedBytes,
-        )
 
     private companion object {
         const val MAX_CONCURRENT_DOWNLOADS = 2

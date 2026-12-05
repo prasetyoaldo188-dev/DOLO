@@ -16,6 +16,7 @@ import id.prasetyoaldo.dolo.domain.model.MediaType
 import id.prasetyoaldo.dolo.domain.repository.DownloadCreateResult
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
+import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,7 +37,12 @@ class DownloadCoordinatorTest {
     @Test
     fun boundsConcurrentExecutionsAndQueuesTheRest() = runTest {
         val executor = GatedExecutor()
-        val coordinator = coordinator(executor = executor)
+        val repository = FakeTaskRepository(
+            task("task-1", DownloadStatus.QUEUED),
+            task("task-2", DownloadStatus.QUEUED),
+            task("task-3", DownloadStatus.QUEUED),
+        )
+        val coordinator = coordinator(repository = repository, executor = executor)
 
         coordinator.startJob("task-1", this)
         coordinator.startJob("task-2", this)
@@ -55,7 +61,7 @@ class DownloadCoordinatorTest {
 
     @Test
     fun pauseCancelsRunningJobAndKeepsTaskPaused() = runTest {
-        val task = task("task-1", DownloadStatus.DOWNLOADING)
+        val task = task("task-1", DownloadStatus.QUEUED)
         val repository = FakeTaskRepository(task)
         val scheduler = FakeScheduler()
         val notifier = FakeNotifier()
@@ -256,6 +262,344 @@ class DownloadCoordinatorTest {
         assertEquals(1, scheduler.scheduled.count { it == task.id })
     }
 
+    @Test
+    fun startJobIgnoresTasksThatAreNotQueued() = runTest {
+        val repository = FakeTaskRepository(
+            task("task-cancelled", DownloadStatus.CANCELLED),
+            task("task-completed", DownloadStatus.COMPLETED),
+            task("task-paused", DownloadStatus.PAUSED),
+            task("task-failed", DownloadStatus.FAILED),
+        )
+        val executor = GatedExecutor()
+        val coordinator = coordinator(repository = repository, executor = executor)
+
+        repository.tasks.keys.forEach { id -> coordinator.startJob(id, this) }
+        runCurrent()
+
+        assertTrue(executor.started.isEmpty())
+    }
+
+    @Test
+    fun duplicateStartJobReturnsTheSameActiveJob() = runTest {
+        val repository = FakeTaskRepository(task("task-1", DownloadStatus.QUEUED))
+        val executor = GatedExecutor()
+        val coordinator = coordinator(repository = repository, executor = executor)
+
+        val first = coordinator.startJob("task-1", this)
+        val second = coordinator.startJob("task-1", this)
+        runCurrent()
+
+        assertTrue(first === second)
+        assertEquals(listOf("task-1"), executor.started)
+
+        executor.release.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun startJobDuringPauseIsRejected() = runTest {
+        val task = task("task-1", DownloadStatus.QUEUED)
+        val repository = FakeTaskRepository(task)
+        val executor = GatedExecutor()
+        val coordinator = coordinator(repository = repository, executor = executor)
+
+        coordinator.startJob(task.id, this)
+        runCurrent()
+        launch { coordinator.pause(task.id) }
+        runCurrent()
+        val late = coordinator.startJob(task.id, this)
+        advanceUntilIdle()
+
+        assertEquals(DownloadStatus.PAUSED, repository.tasks.getValue(task.id).status)
+        assertEquals(listOf("task-1"), executor.started)
+        assertTrue(late.isCompleted)
+    }
+
+    @Test
+    fun startJobDuringCancelIsRejected() = runTest {
+        val task = task("task-1", DownloadStatus.QUEUED).copy(
+            destinationUri = "content://download/task-1",
+        )
+        val repository = FakeTaskRepository(task)
+        val executor = GatedExecutor()
+        val coordinator = coordinator(repository = repository, executor = executor)
+
+        coordinator.startJob(task.id, this)
+        runCurrent()
+        launch { coordinator.cancel(task.id) }
+        runCurrent()
+        val late = coordinator.startJob(task.id, this)
+        advanceUntilIdle()
+
+        assertEquals(DownloadStatus.CANCELLED, repository.tasks.getValue(task.id).status)
+        assertEquals(listOf("task-1"), executor.started)
+        assertTrue(late.isCompleted)
+    }
+
+    @Test
+    fun startJobAfterDeleteIsRejected() = runTest {
+        val task = task("task-1", DownloadStatus.COMPLETED)
+        val repository = FakeTaskRepository(task)
+        val executor = GatedExecutor()
+        val coordinator = coordinator(repository = repository, executor = executor)
+
+        coordinator.delete(task.id)
+        coordinator.startJob(task.id, this)
+        runCurrent()
+
+        assertNull(repository.tasks[task.id])
+        assertTrue(executor.started.isEmpty())
+    }
+
+    @Test
+    fun retryMakesTaskEligibleForAdmission() = runTest {
+        val task = task("task-1", DownloadStatus.FAILED)
+        val repository = FakeTaskRepository(task)
+        val scheduler = FakeScheduler()
+        val executor = GatedExecutor()
+        val coordinator = coordinator(
+            repository = repository,
+            scheduler = scheduler,
+            executor = executor,
+        )
+
+        coordinator.retry(task.id)
+        coordinator.startJob(task.id, this)
+        runCurrent()
+
+        assertEquals(DownloadStatus.QUEUED, repository.tasks.getValue(task.id).status)
+        assertEquals(listOf("task-1"), scheduler.scheduled)
+        assertEquals(listOf("task-1"), executor.started)
+
+        executor.release.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun recoveryDoesNotDuplicateAnActiveJob() = runTest {
+        val task = task("task-1", DownloadStatus.QUEUED)
+        val repository = FakeTaskRepository(task)
+        repository.interrupted = listOf(task.copy(status = DownloadStatus.DOWNLOADING))
+        val scheduler = FakeScheduler()
+        val executor = GatedExecutor()
+        val coordinator = coordinator(
+            repository = repository,
+            scheduler = scheduler,
+            executor = executor,
+        )
+
+        coordinator.startJob(task.id, this)
+        runCurrent()
+        coordinator.recoverInterrupted()
+        runCurrent()
+
+        assertEquals(listOf("task-1"), executor.started)
+        assertTrue(scheduler.scheduled.isEmpty())
+
+        executor.release.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun cancelStorageFailureKeepsReferencesAndPendingCleanup() = runTest {
+        val task = task("task-cancel", DownloadStatus.DOWNLOADING).copy(
+            destinationUri = "content://download/task-cancel",
+            partialPath = "mem:task-cancel",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val storage = FakeStorage(deleteSucceeds = false)
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            storage = storage,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        val error = runCatching { coordinator.cancel(task.id) }.exceptionOrNull()
+        assertTrue(error is IOException)
+
+        val cancelled = repository.tasks.getValue(task.id)
+        assertEquals(DownloadStatus.CANCELLED, cancelled.status)
+        assertEquals("content://download/task-cancel", cancelled.destinationUri)
+        assertEquals("mem:task-cancel", cancelled.partialPath)
+        assertEquals("", cancelled.sourceUrl)
+        assertEquals(1, history.items.size)
+        assertEquals(1, storage.deletedTargets.size)
+        assertEquals(1, cleanup.entries.size)
+    }
+
+    @Test
+    fun cancelHistoryFailureKeepsReferencesAndPendingCleanup() = runTest {
+        val task = task("task-cancel", DownloadStatus.DOWNLOADING).copy(
+            destinationUri = "content://download/task-cancel",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        history.deleteSucceeds = false
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        val error = runCatching { coordinator.cancel(task.id) }.exceptionOrNull()
+        assertTrue(error is IOException)
+
+        val cancelled = repository.tasks.getValue(task.id)
+        assertEquals("content://download/task-cancel", cancelled.destinationUri)
+        assertEquals(1, history.items.size)
+        assertEquals(1, cleanup.entries.size)
+    }
+
+    @Test
+    fun cancelledCleanupIsReprocessedAfterProcessDeath() = runTest {
+        val task = task("task-cancel", DownloadStatus.DOWNLOADING).copy(
+            destinationUri = "content://download/task-cancel",
+            partialPath = "mem:task-cancel",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val storage = FakeStorage(deleteSucceeds = false)
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            storage = storage,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        runCatching { coordinator.cancel(task.id) }
+        assertEquals(1, cleanup.entries.size)
+
+        storage.deleteSucceeds = true
+        coordinator.recoverInterrupted()
+
+        val cancelled = repository.tasks.getValue(task.id)
+        assertNull(cancelled.destinationUri)
+        assertNull(cancelled.partialPath)
+        assertEquals(0L, cancelled.downloadedBytes)
+        assertTrue(history.items.isEmpty())
+        assertTrue(cleanup.entries.isEmpty())
+    }
+
+    @Test
+    fun deleteCleanupIsReprocessedAfterProcessDeath() = runTest {
+        val task = task("task-delete", DownloadStatus.COMPLETED).copy(
+            destinationUri = "content://download/task-delete",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val storage = FakeStorage(deleteSucceeds = false)
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            storage = storage,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        val error = runCatching { coordinator.delete(task.id) }.exceptionOrNull()
+        assertTrue(error is IOException)
+        assertNotNull(repository.tasks[task.id])
+        assertEquals(1, cleanup.entries.size)
+        assertEquals(1, history.items.size)
+
+        storage.deleteSucceeds = true
+        coordinator.recoverInterrupted()
+
+        assertNull(repository.tasks[task.id])
+        assertTrue(history.items.isEmpty())
+        assertTrue(cleanup.entries.isEmpty())
+    }
+
+    @Test
+    fun deleteFailureAfterHistoryRemovalKeepsTaskAndCleanup() = runTest {
+        val task = task("task-delete", DownloadStatus.COMPLETED).copy(
+            destinationUri = "content://download/task-delete",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        history.deleteSucceeds = false
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        val error = runCatching { coordinator.delete(task.id) }.exceptionOrNull()
+        assertTrue(error is IOException)
+        assertNotNull(repository.tasks[task.id])
+        assertEquals(1, cleanup.entries.size)
+
+        history.deleteSucceeds = true
+        coordinator.recoverInterrupted()
+
+        assertNull(repository.tasks[task.id])
+        assertTrue(history.items.isEmpty())
+        assertTrue(cleanup.entries.isEmpty())
+    }
+
+    @Test
+    fun cancelledTaskWithoutOutboxIsRepairedOnRecovery() = runTest {
+        val task = task("task-cancel", DownloadStatus.CANCELLED).copy(
+            destinationUri = "content://download/task-cancel",
+            partialPath = "mem:task-cancel",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.recoverInterrupted()
+
+        val cancelled = repository.tasks.getValue(task.id)
+        assertEquals(DownloadStatus.CANCELLED, cancelled.status)
+        assertNull(cancelled.destinationUri)
+        assertNull(cancelled.partialPath)
+        assertTrue(history.items.isEmpty())
+        assertTrue(cleanup.entries.isEmpty())
+    }
+
+    @Test
+    fun cleanupRecoveryIsIdempotent() = runTest {
+        val task = task("task-cancel", DownloadStatus.DOWNLOADING).copy(
+            destinationUri = "content://download/task-cancel",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val cleanup = FakeCleanupRepository()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.cancel(task.id)
+        coordinator.recoverInterrupted()
+        coordinator.recoverInterrupted()
+
+        val cancelled = repository.tasks.getValue(task.id)
+        assertEquals(DownloadStatus.CANCELLED, cancelled.status)
+        assertNull(cancelled.destinationUri)
+        assertTrue(history.items.isEmpty())
+        assertTrue(cleanup.entries.isEmpty())
+    }
+
     private fun historyItem(id: String) = DownloadedMedia(
         id = id,
         displayName = "video.mp4",
@@ -273,6 +617,7 @@ class DownloadCoordinatorTest {
         storage: FakeStorage = FakeStorage(),
         scheduler: FakeScheduler = FakeScheduler(),
         notifier: FakeNotifier = FakeNotifier(),
+        cleanup: FakeCleanupRepository = FakeCleanupRepository(),
         executor: DownloadTaskExecutor,
     ) = DownloadCoordinator(
         repository = repository,
@@ -281,6 +626,7 @@ class DownloadCoordinatorTest {
         scheduler = scheduler,
         notifier = notifier,
         executor = executor,
+        cleanupRepository = cleanup,
         currentTimeMillis = { 1_000L },
     )
 
@@ -443,6 +789,12 @@ class DownloadCoordinatorTest {
         override suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask> =
             interrupted
 
+        override suspend fun getCancelledWithArtifacts(): List<DownloadTask> =
+            tasks.values.filter { task ->
+                task.status == DownloadStatus.CANCELLED &&
+                    (task.destinationUri != null || task.partialPath != null)
+            }
+
         override suspend fun clearAll() {
             tasks.clear()
         }
@@ -458,6 +810,7 @@ class DownloadCoordinatorTest {
         initialItems: List<DownloadedMedia> = emptyList(),
     ) : DownloadHistoryRepository {
         val items = initialItems.toMutableList()
+        var deleteSucceeds = true
 
         override fun observeAll(): Flow<List<DownloadedMedia>> = flowOf(items)
 
@@ -476,15 +829,34 @@ class DownloadCoordinatorTest {
             return true
         }
 
-        override suspend fun delete(id: String): Boolean =
-            items.removeAll { it.id == id }
+        override suspend fun delete(id: String): Boolean {
+            if (!deleteSucceeds) return false
+            return items.removeAll { it.id == id }
+        }
 
         override suspend fun clear() {
             items.clear()
         }
     }
 
-    private class FakeStorage : DownloadStorage {
+    private class FakeCleanupRepository : DownloadCleanupRepository {
+        val entries = linkedMapOf<String, DownloadCleanupEntry>()
+
+        override suspend fun getAll(): List<DownloadCleanupEntry> = entries.values.toList()
+
+        override suspend fun getById(taskId: String): DownloadCleanupEntry? = entries[taskId]
+
+        override suspend fun enqueue(entry: DownloadCleanupEntry): Boolean {
+            entries[entry.taskId] = entry
+            return true
+        }
+
+        override suspend fun delete(taskId: String): Boolean = entries.remove(taskId) != null
+    }
+
+    private class FakeStorage(
+        var deleteSucceeds: Boolean = true,
+    ) : DownloadStorage {
         val deletedTargets = mutableListOf<DownloadStorageTarget>()
 
         override suspend fun availableBytes(): Long = Long.MAX_VALUE
@@ -514,8 +886,9 @@ class DownloadCoordinatorTest {
             expectedSize: Long,
         ): Long? = null
 
-        override suspend fun delete(target: DownloadStorageTarget) {
+        override suspend fun delete(target: DownloadStorageTarget): Boolean {
             deletedTargets += target
+            return deleteSucceeds
         }
     }
 }

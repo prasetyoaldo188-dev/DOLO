@@ -3,6 +3,7 @@ package id.prasetyoaldo.dolo.data.download.storage
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore
 import androidx.test.core.app.ApplicationProvider
 import id.prasetyoaldo.dolo.domain.model.DownloadStatus
@@ -11,6 +12,7 @@ import id.prasetyoaldo.dolo.domain.model.MediaFormat
 import id.prasetyoaldo.dolo.domain.model.MediaType
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -225,6 +227,62 @@ class AndroidDownloadStorageTest {
         assertFalse(gateway.published)
     }
 
+    @Test
+    fun deleteMediaStoreVerifiesRemoval() = runTest {
+        val gateway = FakeMediaStoreGateway(existsResults = listOf(true, false))
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        assertTrue(storage.delete(target()))
+        assertTrue(gateway.deleted)
+    }
+
+    @Test
+    fun deleteMediaStoreReportsFailureWhenItemIsStillPresent() = runTest {
+        val gateway = FakeMediaStoreGateway(existsResults = listOf(true, true))
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        assertFalse(storage.delete(target()))
+        assertTrue(gateway.deleted)
+    }
+
+    @Test
+    fun deleteMediaStoreSucceedsWhenItemIsAlreadyAbsent() = runTest {
+        val gateway = FakeMediaStoreGateway(existsResults = listOf(false))
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        assertTrue(storage.delete(target()))
+        assertFalse(gateway.deleted)
+    }
+
+    @Test
+    fun deleteLegacyFileRemovesPartialAndFinalFile() = runTest {
+        val root = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+            "DOLO",
+        ).apply { mkdirs() }
+        val finalFile = File(root, "legacy-delete-${System.nanoTime()}.mp4")
+            .apply { writeText("final") }
+        val partial = File(File(root, ".partial").apply { mkdirs() }, "legacy.part")
+            .apply { writeText("partial") }
+        val destination = Uri.parse(
+            "content://${context.packageName}.fileprovider/dolo_downloads/${finalFile.name}",
+        )
+        val storage = AndroidDownloadStorage(context, FakeMediaStoreGateway())
+
+        val deleted = storage.delete(
+            DownloadStorageTarget(
+                destinationUri = destination.toString(),
+                partialPath = partial.absolutePath,
+                displayName = finalFile.name,
+                existingBytes = 0L,
+            ),
+        )
+
+        assertTrue(deleted)
+        assertFalse(finalFile.exists())
+        assertFalse(partial.exists())
+    }
+
     private suspend fun assertFinalizeFails(
         storage: AndroidDownloadStorage,
         expectedSize: Long,
@@ -274,10 +332,14 @@ class AndroidDownloadStorageTest {
         private val streamError: Exception? = null,
         private val updateResult: Int = 1,
         private val pending: Boolean? = null,
+        private val deleteError: Exception? = null,
+        private val existsResult: Boolean? = false,
+        existsResults: List<Boolean?> = emptyList(),
     ) : MediaStoreGateway {
         var insertedValues: ContentValues? = null
         var published = false
         var deleted = false
+        private val existsQueue = existsResults.toMutableList()
 
         override fun insert(values: ContentValues): Uri? {
             insertedValues = ContentValues(values)
@@ -292,9 +354,13 @@ class AndroidDownloadStorageTest {
         }
 
         override fun delete(uri: Uri): Int {
+            deleteError?.let { throw it }
             deleted = true
             return 1
         }
+
+        override fun exists(uri: Uri): Boolean? =
+            if (existsQueue.isNotEmpty()) existsQueue.removeAt(0) else existsResult
 
         override fun querySize(uri: Uri): Long? {
             metadataError?.let { throw it }
