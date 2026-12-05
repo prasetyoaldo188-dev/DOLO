@@ -4,6 +4,7 @@ import id.prasetyoaldo.dolo.data.download.DownloadCleanupEntry
 import id.prasetyoaldo.dolo.data.download.DownloadCleanupRepository
 import id.prasetyoaldo.dolo.data.local.database.DownloadCleanupDao
 import id.prasetyoaldo.dolo.data.local.database.DownloadCleanupEntity
+import kotlinx.coroutines.CancellationException
 
 class DownloadCleanupRepositoryImpl(
     private val dao: DownloadCleanupDao,
@@ -18,15 +19,20 @@ class DownloadCleanupRepositoryImpl(
 
     override suspend fun enqueue(entry: DownloadCleanupEntry): Boolean {
         require(entry.taskId.isNotBlank()) { "ID pembersihan tidak boleh kosong." }
-        return runCatching {
+        return try {
             dao.upsert(entry.toEntity())
             dao.getById(entry.taskId) != null
-        }.getOrDefault(false)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            false
+        }
     }
 
     override suspend fun delete(taskId: String): Boolean {
         require(taskId.isNotBlank()) { "ID pembersihan tidak boleh kosong." }
-        return dao.deleteById(taskId) > 0
+        val deleted = dao.deleteById(taskId)
+        return deleted > 0 || dao.getById(taskId) == null
     }
 }
 

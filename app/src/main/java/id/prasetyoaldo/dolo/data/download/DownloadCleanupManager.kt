@@ -5,6 +5,7 @@ import id.prasetyoaldo.dolo.data.download.storage.DownloadStorageTarget
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
+import kotlinx.coroutines.CancellationException
 
 class DownloadCleanupManager(
     private val repository: DownloadTaskRepository,
@@ -19,7 +20,13 @@ class DownloadCleanupManager(
         clearSourceUrl: Boolean,
     ): Boolean {
         val now = currentTimeMillis()
-        val existing = runCatching { cleanupRepository.getById(task.id) }.getOrNull()
+        val existing = try {
+            cleanupRepository.getById(task.id)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return false
+        }
         val entry = DownloadCleanupEntry(
             taskId = task.id,
             destinationUri = task.destinationUri ?: existing?.destinationUri,
@@ -30,26 +37,49 @@ class DownloadCleanupManager(
             createdAtEpochMillis = existing?.createdAtEpochMillis ?: now,
             updatedAtEpochMillis = now,
         )
-        return runCatching { cleanupRepository.enqueue(entry) }.getOrDefault(false)
+        return try {
+            cleanupRepository.enqueue(entry)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            false
+        }
     }
 
     suspend fun enqueueIfAbsent(
         task: DownloadTask,
         clearSourceUrl: Boolean,
     ): Boolean {
-        val existing = runCatching { cleanupRepository.getById(task.id) }.getOrNull()
+        val existing = try {
+            cleanupRepository.getById(task.id)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return false
+        }
         if (existing != null) return true
         return enqueue(task = task, deleteTask = false, clearSourceUrl = clearSourceUrl)
     }
 
     suspend fun process(taskId: String): Boolean {
-        val entry = runCatching { cleanupRepository.getById(taskId) }.getOrNull()
-            ?: return true
+        val entry = try {
+            cleanupRepository.getById(taskId)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return false
+        } ?: return true
         return processEntry(entry)
     }
 
     suspend fun processAll(): Boolean {
-        val entries = runCatching { cleanupRepository.getAll() }.getOrElse { return false }
+        val entries = try {
+            cleanupRepository.getAll()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return false
+        }
         var allSucceeded = true
         entries.forEach { entry ->
             if (!processEntry(entry)) allSucceeded = false
@@ -57,46 +87,53 @@ class DownloadCleanupManager(
         return allSucceeded
     }
 
-    private suspend fun processEntry(entry: DownloadCleanupEntry): Boolean {
+    private suspend fun processEntry(entry: DownloadCleanupEntry): Boolean = try {
         val target = DownloadStorageTarget(
             destinationUri = entry.destinationUri,
             partialPath = entry.partialPath,
             displayName = entry.taskId,
             existingBytes = 0L,
         )
-        val storageCleared = runCatching { storage.delete(target) }.getOrDefault(false)
-        if (!storageCleared) return false
-
-        if (entry.deleteHistory) {
-            if (!deleteHistory(entry.taskId)) return false
+        val storageCleared = storage.delete(target)
+        when {
+            !storageCleared -> false
+            entry.deleteHistory && !deleteHistory(entry.taskId) -> false
+            entry.deleteTask && !deleteTask(entry.taskId) -> false
+            !entry.deleteTask && !clearReferences(entry) -> false
+            else -> cleanupRepository.delete(entry.taskId)
         }
-        if (entry.deleteTask) {
-            if (!deleteTask(entry.taskId)) return false
-        } else {
-            if (!clearReferences(entry)) return false
-        }
-
-        return runCatching { cleanupRepository.delete(entry.taskId) }.getOrDefault(false)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        false
     }
 
-    private suspend fun deleteHistory(taskId: String): Boolean = runCatching {
+    private suspend fun deleteHistory(taskId: String): Boolean = try {
         if (historyRepository.getById(taskId) != null) {
             historyRepository.delete(taskId)
         }
         historyRepository.getById(taskId) == null
-    }.getOrDefault(false)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        false
+    }
 
-    private suspend fun deleteTask(taskId: String): Boolean = runCatching {
+    private suspend fun deleteTask(taskId: String): Boolean = try {
         if (repository.getById(taskId) != null) {
             repository.delete(taskId)
         }
         repository.getById(taskId) == null
-    }.getOrDefault(false)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        false
+    }
 
     private suspend fun clearReferences(entry: DownloadCleanupEntry): Boolean {
         val task = repository.getById(entry.taskId) ?: return true
         val now = currentTimeMillis()
-        val destinationCleared = runCatching {
+        val destinationCleared = try {
             repository.updateDestination(
                 id = entry.taskId,
                 destinationUri = null,
@@ -104,10 +141,14 @@ class DownloadCleanupManager(
                 displayName = task.displayName,
                 updatedAtEpochMillis = now,
             )
-        }.getOrDefault(false)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            false
+        }
         if (!destinationCleared) return false
 
-        val progressCleared = runCatching {
+        val progressCleared = try {
             repository.updateProgress(
                 id = entry.taskId,
                 downloadedBytes = 0L,
@@ -117,13 +158,21 @@ class DownloadCleanupManager(
                 contentType = null,
                 updatedAtEpochMillis = now,
             )
-        }.getOrDefault(false)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            false
+        }
         if (!progressCleared) return false
 
         if (entry.clearSourceUrl) {
-            val sourceCleared = runCatching {
+            val sourceCleared = try {
                 repository.clearSourceUrl(entry.taskId, now)
-            }.getOrDefault(false)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                false
+            }
             if (!sourceCleared) return false
         }
 
