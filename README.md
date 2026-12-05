@@ -223,6 +223,7 @@ MediaRo/
 │   ├── PHASE-7-MEDIA-EXTRACTOR.md
 │   ├── PHASE-8-DOWNLOAD-MANAGER.md
 │   ├── PHASE-9-MEDIARO.md
+│   ├── PHASE-9-QA-REPORT.md
 │   └── adr/
 │       ├── 0001-kotlin-only-core.md
 │       └── 0002-no-third-party-extractor.md
@@ -297,6 +298,7 @@ Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumny
 - [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md)
 - [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md)
 - [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md)
+- [docs/PHASE-9-QA-REPORT.md](docs/PHASE-9-QA-REPORT.md)
 - [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
 - [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
 

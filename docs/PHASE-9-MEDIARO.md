@@ -180,9 +180,16 @@ Status lokal Phase 9:
 - Lint lokal: NOT VERIFIED.
 - Instrumented test lokal: NOT VERIFIED.
 - Pemeriksaan statis yang benar-benar dijalankan: XML resource dapat diparse, YAML workflow dapat diparse, package Kotlin sesuai path, tidak ada referensi identitas lama di luar arsip dokumen, dan `git diff --check` bersih.
-- Hasil CI: lihat run pada branch `feature/phase-9-mediaro`. Jangan menandai lulus sebelum log tersedia.
 
-Eksekusi emulator tidak dijalankan pada runner GitHub-hosted karena tidak ada `/dev/kvm`. Instrumented test dikompilasi di CI dan dijalankan manual pada perangkat atau emulator lokal.
+Hasil CI yang benar-benar tersedia pada branch `feature/phase-9-mediaro`:
+
+- Android CI run `47491556278`: success. Mencakup unit test, kompilasi instrumented test, ekspor dan upload schema Room, lint, build debug APK, verifikasi identitas APK, dan upload artifact.
+- CodeQL run `47491556314`: success untuk Kotlin dan Java.
+- APK artifact `mediaro-debug-apk` diperiksa ulang dengan `aapt`: `package: name='id.my.mediaro' versionCode='2' versionName='0.2.0'`, `application-label:'MediaRo'`, launcher `id.my.mediaro.MainActivity`.
+- SHA-256 APK debug: `215978713173b033d20891cb58268469d69a02bca3f03bfb1ad242d15eb64d61`.
+- Ukuran APK debug: 15.721.858 byte.
+
+Eksekusi emulator tidak dijalankan pada runner GitHub-hosted karena tidak ada `/dev/kvm`. Instrumented test dikompilasi di CI dan dijalankan manual pada perangkat atau emulator lokal. Tidak ada klaim bahwa instrumented test dieksekusi di CI.
 
 ## Keterbatasan yang belum terselesaikan
 
@@ -191,4 +198,4 @@ Eksekusi emulator tidak dijalankan pada runner GitHub-hosted karena tidak ada `/
 - Provider publik dapat berubah, membatasi akses, atau memakai URL bertanda tangan yang kedaluwarsa. Tidak ada jaminan semua platform selalu berhasil.
 - HLS/DASH tetap hanya dikenali sebagai manifest dan tidak digabung atau diunduh langsung.
 - Tidak ada backend, akun, cloud, telemetry, atau layanan ekstraksi pihak ketiga.
-- CodeQL dan CI harus diverifikasi pada run branch ini sebelum release dinyatakan siap.
+- CodeQL dan CI sudah diverifikasi pada branch ini. Rincian bukti ada di [PHASE-9-QA-REPORT.md](PHASE-9-QA-REPORT.md).
