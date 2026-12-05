@@ -1,6 +1,8 @@
 package id.my.mediaro.ui.screens.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -8,12 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -37,8 +40,10 @@ import id.my.mediaro.R
 import id.my.mediaro.domain.model.ThemeMode
 import id.my.mediaro.ui.components.MediaRoActionRow
 import id.my.mediaro.ui.components.MediaRoCard
+import id.my.mediaro.ui.components.MediaRoIconTile
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoSectionHeader
+import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 
 private enum class SettingsDialog {
@@ -64,38 +69,36 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
         Text(
             text = stringResource(R.string.settings_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(modifier = Modifier.size(28.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
         MediaRoSectionHeader(
             title = stringResource(R.string.settings_appearance_title),
             description = stringResource(R.string.settings_appearance_desc),
         )
-        Spacer(modifier = Modifier.size(12.dp))
-        MediaRoCard(contentPadding = PaddingValues(0.dp)) {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                ThemeModeRow(
+        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(MediaRoSpacing.xs),
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                ThemeModeCard(
                     mode = mode,
                     selected = themeMode == mode,
                     onClick = { onThemeModeChange(mode) },
+                    modifier = Modifier.weight(1f),
                 )
-                if (index != ThemeMode.entries.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                }
             }
         }
 
-        Spacer(modifier = Modifier.size(28.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
         MediaRoSectionHeader(title = stringResource(R.string.settings_privacy_title))
-        Spacer(modifier = Modifier.size(12.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
         MediaRoCard(contentPadding = PaddingValues(0.dp)) {
             MediaRoActionRow(
                 iconRes = R.drawable.ic_shield,
@@ -135,15 +138,24 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.size(24.dp))
-        Text(
-            text = stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME),
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xl))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_mediaro_mark),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
+            Text(
+                text = stringResource(R.string.settings_version_format, BuildConfig.VERSION_NAME),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Start,
+            )
+        }
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
     }
 
     when (dialog) {
@@ -176,40 +188,76 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun ThemeModeRow(
+private fun ThemeModeCard(
     mode: ThemeMode,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    val container = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val border = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    Surface(
+        modifier = modifier
             .testTag("theme-mode-${mode.storageValue}")
             .selectable(
                 selected = selected,
                 onClick = onClick,
                 role = Role.RadioButton,
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            ),
+        shape = MaterialTheme.shapes.medium,
+        color = container,
+        border = BorderStroke(1.dp, border),
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Column {
+        Column(
+            modifier = Modifier.padding(vertical = MediaRoSpacing.md, horizontal = MediaRoSpacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MediaRoIconTile(
+                iconRes = mode.iconRes(),
+                containerColor = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                size = 40.dp,
+                iconSize = 20.dp,
+            )
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
             Text(
                 text = stringResource(mode.labelRes()),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
             )
             Spacer(modifier = Modifier.size(2.dp))
             Text(
-                text = stringResource(mode.descriptionRes()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(mode.shortDescriptionRes()),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 2,
             )
         }
     }
@@ -223,10 +271,16 @@ private fun ThemeMode.labelRes(): Int = when (this) {
 }
 
 @StringRes
-private fun ThemeMode.descriptionRes(): Int = when (this) {
-    ThemeMode.SYSTEM -> R.string.settings_theme_system_desc
-    ThemeMode.LIGHT -> R.string.settings_theme_light_desc
-    ThemeMode.DARK -> R.string.settings_theme_dark_desc
+private fun ThemeMode.shortDescriptionRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.string.settings_theme_system_short
+    ThemeMode.LIGHT -> R.string.settings_theme_light_short
+    ThemeMode.DARK -> R.string.settings_theme_dark_short
+}
+
+private fun ThemeMode.iconRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.drawable.ic_system_mode
+    ThemeMode.LIGHT -> R.drawable.ic_light_mode
+    ThemeMode.DARK -> R.drawable.ic_dark_mode
 }
 
 @Composable
