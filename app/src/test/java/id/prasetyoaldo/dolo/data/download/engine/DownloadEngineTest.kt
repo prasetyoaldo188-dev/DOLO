@@ -499,6 +499,7 @@ class DownloadEngineTest {
         assertEquals(1, storage.finalizeCount)
 
         repository.cancelOnFinalDestinationUpdate = false
+        requeue(repository)
         val transport = FailingTransport()
         val resumed = engine(
             repository = repository,
@@ -536,6 +537,7 @@ class DownloadEngineTest {
         assertEquals(1, history.items.size)
 
         repository.cancelOnComplete = false
+        requeue(repository)
         val transport = FailingTransport()
         val resumed = engine(
             repository = repository,
@@ -662,6 +664,11 @@ class DownloadEngineTest {
         notifier = FakeNotifier(),
         currentTimeMillis = { 1_000L },
     )
+
+    private fun requeue(repository: FakeTaskRepository) {
+        repository.tasks[taskId] = repository.tasks.getValue(taskId)
+            .copy(status = DownloadStatus.QUEUED)
+    }
 
     private fun task() = DownloadTask(
         id = taskId,

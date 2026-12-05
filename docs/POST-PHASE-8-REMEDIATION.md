@@ -138,12 +138,7 @@ Pada `AndroidDownloadStorageTest`:
 - `finalizeMediaStoreDeletesItemWhenExpectedSizeIsInvalid` — ukuran yang diharapkan tidak valid menghapus item.
 - `finalizedSizeReturnsNullWhileItemIsPending`, `finalizedSizeReturnsPublishedSize`, dan `finalizedSizeReturnsNullWhenPublicationStateIsUnknown` — `finalizedSize` hanya melaporkan artefak yang sudah dipublikasikan.
 
-Pada `AndroidDownloadStorageLegacyTest` (Robolectric SDK 28):
-
-- `prepareReservesFinalFileAndPartial` — prepare mencadangkan file akhir, membuat `.part`, dan menyimpan URI FileProvider.
-- `finalizeCopiesPartialToReservedFinalAndDeletesPartial` — finalisasi menyalin `.part`, memverifikasi ukuran, dan menghapus `.part`.
-- `finalizedSizeReturnsNullWhenFinalIsEmpty` — file akhir kosong tidak dianggap selesai.
-- `deleteRemovesReservedFinalAndPartial` — delete membersihkan file akhir dan `.part`.
+Jalur Android 8-9 memakai `FileProvider`, sehingga verifikasi prepare/finalize/delete tetap dilakukan pada perangkat atau emulator SDK 28; unit test Robolectric tidak dijadikan bukti untuk jalur ini.
 
 Pada `DownloadEngineTest` (siklus hidup):
 
