@@ -622,7 +622,6 @@ class DownloadEngineTest {
         val repository = FakeTaskRepository(
             task().copy(
                 destinationUri = "content://download/$taskId",
-                partialPath = "mem:$taskId",
             ),
         )
         val storage = FakeStorage(deleteSucceeds = false)
@@ -641,7 +640,7 @@ class DownloadEngineTest {
         val failed = repository.tasks.getValue(taskId)
         assertEquals(DownloadStatus.NEEDS_USER_ACTION, failed.status)
         assertEquals("content://download/$taskId", failed.destinationUri)
-        assertEquals("mem:$taskId", failed.partialPath)
+        assertNull(failed.partialPath)
         assertTrue(storage.deletedTargets > 0)
     }
 
