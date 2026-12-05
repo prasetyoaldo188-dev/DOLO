@@ -1,5 +1,7 @@
 # Phase 7: Media Extractor
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 Phase 7 menambahkan ekstraksi referensi media publik dari halaman HTML yang sudah diambil oleh Phase 6. Tidak ada request jaringan tambahan, tidak ada unduhan, dan tidak ada perubahan pada penyimpanan lokal.
 
 ## Cakupan

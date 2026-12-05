@@ -1,5 +1,7 @@
 # Phase 3 — Local Storage System
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase ini tidak menambahkan fitur pengunduhan, ekstraksi media, pemindaian file, akun, backend, cloud, analytics, atau permission baru.
 
 ## Tujuan

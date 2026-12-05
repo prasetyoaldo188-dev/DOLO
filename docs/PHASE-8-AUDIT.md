@@ -1,5 +1,7 @@
 # Phase 8 — Audit Download Manager
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 ## Ringkasan
 
 - Kode yang diaudit: `16f70b8d81f0d20464d57928f8ebfc4d65d0ee18` (`test: handle absent notification actions`).

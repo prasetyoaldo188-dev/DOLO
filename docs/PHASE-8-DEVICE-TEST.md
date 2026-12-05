@@ -1,5 +1,7 @@
 # Phase 8 - Uji Perangkat Download Manager
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 Dokumen ini adalah prosedur verifikasi manual untuk perilaku yang tidak dapat dibuktikan penuh oleh emulator CI. Hasil di bawah ini harus diisi setelah pengujian pada perangkat fisik. Jangan menandai PASS tanpa bukti tangkapan layar, log, atau catatan langkah yang benar-benar dijalankan.
 
 ## Perangkat target

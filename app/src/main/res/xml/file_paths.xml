@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-files-path
-        name="dolo_downloads"
-        path="Download/DOLO/" />
+        name="mediaro_downloads"
+        path="Download/MediaRo/" />
     <external-files-path
-        name="dolo_partials"
-        path="Download/DOLO/.partial/" />
+        name="mediaro_partials"
+        path="Download/MediaRo/.partial/" />
     <files-path
-        name="dolo_internal_downloads"
-        path="Download/DOLO/" />
+        name="mediaro_internal_downloads"
+        path="Download/MediaRo/" />
     <files-path
-        name="dolo_internal_partials"
-        path="Download/DOLO/.partial/" />
+        name="mediaro_internal_partials"
+        path="Download/MediaRo/.partial/" />
 </paths>
