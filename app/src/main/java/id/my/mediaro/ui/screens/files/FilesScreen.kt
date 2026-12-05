@@ -90,6 +90,7 @@ fun FilesScreen(
     val filesFlow = remember(historyRepository) { historyRepository.observeAll() }
     val files by filesFlow.collectAsState(initial = emptyList())
     val context = LocalContext.current
+    val shareChooserTitle = stringResource(R.string.files_share_chooser)
     val scope = rememberCoroutineScope()
     var deleteTarget by remember { mutableStateOf<DownloadedMedia?>(null) }
     var exportTarget by remember { mutableStateOf<DownloadedMedia?>(null) }
@@ -120,7 +121,7 @@ fun FilesScreen(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.files_share_chooser)))
+            context.startActivity(Intent.createChooser(intent, shareChooserTitle))
         } catch (error: ActivityNotFoundException) {
             Toast.makeText(context, R.string.files_share_failed, Toast.LENGTH_SHORT).show()
         } catch (error: SecurityException) {
