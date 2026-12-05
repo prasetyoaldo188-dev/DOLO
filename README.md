@@ -224,9 +224,13 @@ MediaRo/
 │   ├── PHASE-8-DOWNLOAD-MANAGER.md
 │   ├── PHASE-9-MEDIARO.md
 │   ├── PHASE-9-QA-REPORT.md
+│   ├── PHASE-1-EMBEDDED-JSON-PARSER.md
+│   ├── TIKTOK-EXTRACTION-AUDIT.md
+│   ├── SSSTIK-FEASIBILITY.md
 │   └── adr/
 │       ├── 0001-kotlin-only-core.md
-│       └── 0002-no-third-party-extractor.md
+│       ├── 0002-no-third-party-extractor.md
+│       └── 0003-ssstik-provider-no-go.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -301,8 +305,12 @@ Workflow `.github/workflows/android-release.yml` adalah jalur manual untuk signe
 - [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md)
 - [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md)
 - [docs/PHASE-9-QA-REPORT.md](docs/PHASE-9-QA-REPORT.md)
+- [docs/PHASE-1-EMBEDDED-JSON-PARSER.md](docs/PHASE-1-EMBEDDED-JSON-PARSER.md)
+- [docs/TIKTOK-EXTRACTION-AUDIT.md](docs/TIKTOK-EXTRACTION-AUDIT.md)
+- [docs/SSSTIK-FEASIBILITY.md](docs/SSSTIK-FEASIBILITY.md)
 - [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
 - [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
+- [docs/adr/0003-ssstik-provider-no-go.md](docs/adr/0003-ssstik-provider-no-go.md)
 - [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md)
 
 Dokumen Phase 1 sampai Phase 8 adalah arsip historis. Nama dan applicationId lama pada dokumen tersebut sengaja dipertahankan untuk merekam kondisi saat fase itu dikerjakan. Identitas yang berlaku saat ini adalah MediaRo `id.my.mediaro`.
