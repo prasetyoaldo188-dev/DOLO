@@ -1,6 +1,6 @@
 <resources>
-    <style name="Theme.DOLO" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/dolo_window_background</item>
+    <style name="Theme.MediaRo" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mediaro_window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

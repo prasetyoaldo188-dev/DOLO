@@ -1,5 +1,7 @@
 # DOLO Phase 5 — URL Detection Engine
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 ## Tujuan
 
 Phase 5 menambahkan pemeriksaan tautan lokal pada Beranda. Pengguna dapat mengetik atau menempel tautan, atau membagikan teks dari aplikasi lain. DOLO mengenali platform, host, jenis konten, dan tautan pendek tanpa membuka tautan atau menghubungi server.

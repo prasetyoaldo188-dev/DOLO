@@ -1,5 +1,7 @@
 # Pengerasan Pasca-Phase 8
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 Dokumen ini mencatat audit dan perbaikan setelah Phase 8 pada branch `maintenance/full-repository-hardening`. Identitas aplikasi tidak berubah: nama **DOLO**, applicationId/namespace `id.prasetyoaldo.dolo`, versionName `0.1.0`, dan versionCode `1`.
 
 ## Batas dan status verifikasi

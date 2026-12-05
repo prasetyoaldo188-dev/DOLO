@@ -1,5 +1,7 @@
 # Phase 1 — Foundation
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 ## Tujuan
 
 Phase 1 membangun fondasi aplikasi Android native DOLO yang stabil, aman, dan siap dikembangkan. Fokus phase ini adalah struktur project, konfigurasi build, identitas aplikasi, antarmuka awal, pengujian dasar, CI, dan dokumentasi.

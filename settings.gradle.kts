@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DOLO"
+rootProject.name = "MediaRo"
 include(":app")

@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">DOLO</string>
-    <string name="app_full_name">DOLO — Social Downloader</string>
+    <string name="app_name">MediaRo</string>
+    <string name="app_full_name">MediaRo: Social Downloader</string>
     <string name="app_tagline">Social Downloader</string>
 
     <string name="nav_home">Beranda</string>
@@ -18,20 +18,20 @@
     <string name="home_url_placeholder">https://...</string>
     <string name="home_paste">Tempel dari papan klip</string>
     <string name="home_clear">Bersihkan tautan</string>
-    <string name="home_input_helper">DOLO memeriksa tautan di perangkat tanpa membukanya.</string>
+    <string name="home_input_helper">MediaRo memeriksa tautan di perangkat tanpa membukanya.</string>
     <string name="home_analyze">Periksa tautan</string>
     <string name="home_analyze_unavailable">Ambil metadata untuk melihat pilihan media yang bisa diunduh.</string>
     <string name="home_privacy_title">Tetap lokal</string>
-    <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.</string>
+    <string name="home_privacy_body">Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.</string>
     <string name="home_preparing_title">Cara kerja unduhan</string>
-    <string name="home_preparing_desc">Pilih media, DOLO memvalidasi tautan dan pengalihan, lalu menyimpan file ke perangkat.</string>
+    <string name="home_preparing_desc">Pilih media, MediaRo memvalidasi tautan dan pengalihan, lalu menyimpan file ke perangkat.</string>
     <string name="home_feature_format_title">Pilih format</string>
     <string name="home_feature_format_body">Video, audio, atau gambar sesuai sumber.</string>
     <string name="home_feature_save_title">Simpan ke perangkat</string>
     <string name="home_feature_save_body">File disimpan langsung di perangkat.</string>
     <string name="home_feature_history_title">Riwayat lokal</string>
     <string name="home_feature_history_body">Unduhan selesai tampil di File Saya.</string>
-    <string name="home_version">DOLO %1$s</string>
+    <string name="home_version">MediaRo %1$s</string>
 
     <string name="url_result_platform">Platform</string>
     <string name="url_result_kind">Jenis</string>
@@ -81,19 +81,19 @@
     <string name="url_status_short_title">Tautan pendek dikenali</string>
     <string name="url_status_short_body">Tautan pendek dikenali. Tujuan akhirnya belum diperiksa.</string>
     <string name="url_status_domain_title">Platform belum didukung</string>
-    <string name="url_status_domain_body">Tautan valid, tetapi domain ini belum ada di katalog DOLO.</string>
+    <string name="url_status_domain_body">Tautan valid, tetapi domain ini belum ada di katalog MediaRo.</string>
     <string name="url_status_scheme_title">Hanya tautan HTTPS</string>
-    <string name="url_status_scheme_body">DOLO tidak memproses tautan non-HTTPS.</string>
+    <string name="url_status_scheme_body">MediaRo tidak memproses tautan non-HTTPS.</string>
     <string name="url_status_invalid_title">Format tautan tidak valid</string>
     <string name="url_status_invalid_body">Periksa kembali alamat tautan, termasuk awalan https://.</string>
     <string name="url_status_unsafe_title">Tautan tidak aman</string>
-    <string name="url_status_unsafe_body">DOLO menolak alamat lokal, IP, kredensial, atau port yang tidak aman.</string>
+    <string name="url_status_unsafe_body">MediaRo menolak alamat lokal, IP, kredensial, atau port yang tidak aman.</string>
 
     <string name="home_metadata_action">Ambil metadata</string>
-    <string name="home_metadata_helper">DOLO membuka halaman publik langsung dari perangkat. Tanpa akun dan tanpa server DOLO.</string>
+    <string name="home_metadata_helper">MediaRo membuka halaman publik langsung dari perangkat. Tanpa akun dan tanpa server MediaRo.</string>
 
     <string name="scraper_loading_title">Mengambil metadata</string>
-    <string name="scraper_loading_body">DOLO membaca halaman publik langsung dari perangkat.</string>
+    <string name="scraper_loading_body">MediaRo membaca halaman publik langsung dari perangkat.</string>
     <string name="scraper_cancel">Batalkan</string>
     <string name="scraper_retry">Coba lagi</string>
 
@@ -111,15 +111,15 @@
     <string name="scraper_partial_title">Metadata terbatas</string>
     <string name="scraper_partial_body">Sebagian metadata publik tersedia, tetapi tidak semuanya.</string>
     <string name="scraper_unsupported_platform_title">Platform belum didukung</string>
-    <string name="scraper_unsupported_platform_body">DOLO belum memiliki pembaca metadata untuk platform ini.</string>
+    <string name="scraper_unsupported_platform_body">MediaRo belum memiliki pembaca metadata untuk platform ini.</string>
     <string name="scraper_unsupported_domain_title">Domain belum didukung</string>
-    <string name="scraper_unsupported_domain_body">Domain ini tidak ada di katalog DOLO.</string>
+    <string name="scraper_unsupported_domain_body">Domain ini tidak ada di katalog MediaRo.</string>
     <string name="scraper_content_type_title">Bukan halaman HTML</string>
-    <string name="scraper_content_type_body">Tautan ini mengarah ke jenis konten yang tidak dibaca DOLO.</string>
+    <string name="scraper_content_type_body">Tautan ini mengarah ke jenis konten yang tidak dibaca MediaRo.</string>
     <string name="scraper_invalid_url_title">Tautan tidak valid</string>
     <string name="scraper_invalid_url_body">Periksa kembali alamat tautan lalu coba lagi.</string>
     <string name="scraper_unsafe_url_title">Tautan ditolak</string>
-    <string name="scraper_unsafe_url_body">Tautan tidak lolos pemeriksaan keamanan DOLO.</string>
+    <string name="scraper_unsafe_url_body">Tautan tidak lolos pemeriksaan keamanan MediaRo.</string>
     <string name="scraper_dns_title">Alamat tujuan ditolak</string>
     <string name="scraper_dns_body">Domain mengarah ke alamat yang tidak diizinkan.</string>
     <string name="scraper_redirect_title">Pengalihan ditolak</string>
@@ -131,7 +131,7 @@
     <string name="scraper_timeout_title">Permintaan melewati batas waktu</string>
     <string name="scraper_timeout_body">Server terlalu lama merespons. Coba lagi nanti.</string>
     <string name="scraper_too_large_title">Halaman terlalu besar</string>
-    <string name="scraper_too_large_body">Ukuran halaman melewati batas aman DOLO.</string>
+    <string name="scraper_too_large_body">Ukuran halaman melewati batas aman MediaRo.</string>
     <string name="scraper_restricted_title">Akses halaman dibatasi</string>
     <string name="scraper_restricted_body">Halaman ini meminta login atau membatasi akses publik.</string>
     <string name="scraper_parse_title">Metadata tidak terbaca</string>
@@ -169,16 +169,16 @@
     <string name="media_section_body_found">Referensi video, audio, atau gambar publik berhasil dibaca dari halaman yang sama.</string>
     <string name="media_section_body_partial">Hanya sebagian referensi media yang bisa ditampilkan.</string>
     <string name="media_section_body_none">Halaman ini tidak memuat referensi media publik yang bisa ditampilkan.</string>
-    <string name="media_section_body_drm">DOLO mendeteksi perlindungan DRM. DOLO tidak melewati, membuka, atau menyalin perlindungan tersebut.</string>
-    <string name="media_section_body_unsafe">Semua referensi media ditolak oleh pemeriksaan keamanan tautan DOLO.</string>
+    <string name="media_section_body_drm">MediaRo mendeteksi perlindungan DRM. MediaRo tidak melewati, membuka, atau menyalin perlindungan tersebut.</string>
+    <string name="media_section_body_unsafe">Semua referensi media ditolak oleh pemeriksaan keamanan tautan MediaRo.</string>
     <string name="media_section_body_invalid">Referensi media tidak lolos pemeriksaan format tautan.</string>
     <string name="media_section_body_unsupported">Halaman memuat media, tetapi jenisnya belum bisa dipastikan.</string>
-    <string name="media_section_body_platform">DOLO belum memiliki pembaca media untuk platform ini.</string>
+    <string name="media_section_body_platform">MediaRo belum memiliki pembaca media untuk platform ini.</string>
     <string name="media_section_body_access">Halaman membatasi akses media publik.</string>
     <string name="media_section_body_source">Metadata sumber tidak cukup untuk membaca media.</string>
     <string name="media_section_body_parse">Halaman berhasil diambil, tetapi referensi medianya tidak dapat dibaca.</string>
     <string name="media_section_body_cancelled">Pemeriksaan media tidak dilanjutkan.</string>
-    <string name="media_section_unverified">Referensi media belum diverifikasi jaringan. DOLO memvalidasi ulang URL, DNS, dan pengalihan saat kamu menekan Unduh.</string>
+    <string name="media_section_unverified">Referensi media belum diverifikasi jaringan. MediaRo memvalidasi ulang URL, DNS, dan pengalihan saat kamu menekan Unduh.</string>
     <string name="media_section_video">Video</string>
     <string name="media_section_audio">Audio</string>
     <string name="media_section_image">Gambar</string>
@@ -234,13 +234,13 @@
     <string name="downloads_info_body">URL sumber aktif dienkripsi di perangkat. File selesai disimpan di penyimpanan media sistem atau penyimpanan aplikasi.</string>
 
     <string name="files_title">File Saya</string>
-    <string name="files_subtitle">File yang disimpan lewat DOLO akan muncul di sini.</string>
+    <string name="files_subtitle">File yang disimpan lewat MediaRo akan muncul di sini.</string>
     <string name="files_filter_all">Semua</string>
     <string name="files_filter_video">Video</string>
     <string name="files_filter_audio">Audio</string>
     <string name="files_filter_image">Gambar</string>
     <string name="files_empty_all_title">Belum ada file</string>
-    <string name="files_empty_all_body">File yang kamu simpan lewat DOLO akan muncul di sini.</string>
+    <string name="files_empty_all_body">File yang kamu simpan lewat MediaRo akan muncul di sini.</string>
     <string name="files_empty_video_title">Belum ada video</string>
     <string name="files_empty_video_body">Video yang kamu simpan akan muncul di sini.</string>
     <string name="files_empty_audio_title">Belum ada audio</string>
@@ -251,7 +251,7 @@
     <string name="files_info_body">File tidak diunggah ke cloud. Pengelolaan penyimpanan mengikuti sistem Android.</string>
 
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_subtitle">Atur tampilan dan pelajari cara DOLO bekerja.</string>
+    <string name="settings_subtitle">Atur tampilan dan pelajari cara MediaRo bekerja.</string>
     <string name="settings_appearance_title">Tampilan</string>
     <string name="settings_appearance_desc">Pilihan tema disimpan di perangkat dan bertahan setelah aplikasi ditutup.</string>
     <string name="settings_theme_system">Ikuti sistem</string>
@@ -262,22 +262,22 @@
     <string name="settings_theme_dark_desc">Latar gelap untuk lingkungan minim cahaya.</string>
     <string name="settings_privacy_title">Privasi dan bantuan</string>
     <string name="settings_privacy">Kebijakan privasi</string>
-    <string name="settings_privacy_description">Cara DOLO menangani data.</string>
+    <string name="settings_privacy_description">Cara MediaRo menangani data.</string>
     <string name="settings_permissions">Izin aplikasi</string>
     <string name="settings_permissions_description">Akses yang saat ini diminta.</string>
     <string name="settings_help">Bantuan</string>
-    <string name="settings_help_description">Pertanyaan umum tentang DOLO.</string>
-    <string name="settings_about">Tentang DOLO</string>
+    <string name="settings_help_description">Pertanyaan umum tentang MediaRo.</string>
+    <string name="settings_about">Tentang MediaRo</string>
     <string name="settings_about_description">Versi dan informasi aplikasi.</string>
     <string name="settings_version_format">Versi %1$s</string>
     <string name="settings_privacy_dialog_title">Kebijakan privasi</string>
-    <string name="settings_privacy_dialog_body">DOLO tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server DOLO.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata dan referensi media tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi di perangkat. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
+    <string name="settings_privacy_dialog_body">MediaRo tidak membuat akun, tidak memakai backend privat, dan tidak mengunggah file ke cloud. Pemeriksaan tautan berjalan di perangkat. Saat kamu meminta metadata, MediaRo membuka halaman publik langsung dari perangkat tanpa akun dan tanpa server MediaRo.\n\nStatus konektivitas hanya dibaca di perangkat untuk indikator jaringan, tanpa telemetri. Hasil metadata dan referensi media tidak disimpan. Pilihan tema disimpan secara lokal di perangkat. Saat kamu memulai unduhan, URL sumber aktif disimpan dalam bentuk terenkripsi di perangkat. Setelah selesai atau dibatalkan, URL tersebut dihapus dari basis data lokal. File disimpan di perangkat dan tidak diunggah ke cloud.</string>
     <string name="settings_permissions_dialog_title">Izin aplikasi</string>
-    <string name="settings_permissions_dialog_body">DOLO meminta akses internet dan status jaringan untuk metadata serta unduhan, izin notifikasi untuk progres, dan layanan latar depan untuk unduhan yang sedang berjalan. Tidak ada izin penyimpanan luas; file disimpan lewat penyimpanan media sistem atau penyimpanan aplikasi.</string>
+    <string name="settings_permissions_dialog_body">MediaRo meminta akses internet dan status jaringan untuk metadata serta unduhan, izin notifikasi untuk progres, dan layanan latar depan untuk unduhan yang sedang berjalan. Tidak ada izin penyimpanan luas; file disimpan lewat penyimpanan media sistem atau penyimpanan aplikasi.</string>
     <string name="settings_help_dialog_title">Bantuan</string>
-    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, DOLO membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan. Saat kamu menekan Unduh, DOLO memvalidasi ulang URL, DNS, pengalihan, tipe konten, dan tanda tangan file sebelum menyimpannya. Unduhan dapat dijeda, dilanjutkan, atau dibatalkan dari layar Unduhan.</string>
-    <string name="settings_about_dialog_title">Tentang DOLO</string>
-    <string name="settings_about_dialog_body">DOLO — Social Downloader\nVersi %1$s\n\nAplikasi Android local-first untuk menyimpan media sosial ke perangkat. Tanpa akun dan tanpa backend privat.</string>
+    <string name="settings_help_dialog_body">Periksa tautan untuk mengenali platform dan jenis konten. Pemeriksaan awal berjalan di perangkat tanpa membuka tautan.\n\nSaat kamu meminta metadata, MediaRo membuka halaman publik langsung dari perangkat. Tautan pendek diarahkan maksimal lima kali dan setiap tujuan diperiksa. Referensi media dibaca dari halaman yang sama tanpa request tambahan. Saat kamu menekan Unduh, MediaRo memvalidasi ulang URL, DNS, pengalihan, tipe konten, dan tanda tangan file sebelum menyimpannya. Unduhan dapat dijeda, dilanjutkan, atau dibatalkan dari layar Unduhan.</string>
+    <string name="settings_about_dialog_title">Tentang MediaRo</string>
+    <string name="settings_about_dialog_body">MediaRo: Social Downloader\nVersi %1$s\n\nAplikasi Android local-first untuk menyimpan media sosial ke perangkat. Tanpa akun dan tanpa backend privat.</string>
 
     <string name="downloads_filter_paused">Dijeda</string>
     <string name="downloads_filter_cancelled">Dibatalkan</string>
@@ -300,7 +300,7 @@
     <string name="download_status_needs_user_action">Perlu tindakan</string>
     <string name="download_status_insufficient_storage">Ruang tidak cukup</string>
     <string name="download_notification_progress">Mengunduh %1$s dari %2$s</string>
-    <string name="download_channel_name">Unduhan DOLO</string>
+    <string name="download_channel_name">Unduhan MediaRo</string>
     <string name="download_channel_description">Progres dan hasil unduhan media.</string>
 
     <string name="download_action_pause">Jeda</string>
@@ -329,7 +329,7 @@
     <string name="download_error_storage">File tidak dapat disimpan di perangkat.</string>
     <string name="download_error_insufficient_storage">Ruang penyimpanan tidak mencukupi.</string>
     <string name="download_error_expired_link">Tautan sudah kedaluwarsa atau tidak lagi tersedia. Tempel tautan publik baru.</string>
-    <string name="download_needs_action_body">Server meminta akses yang tidak dapat DOLO penuhi. Buka sumber publik atau tempel tautan publik baru, lalu coba lagi.</string>
+    <string name="download_needs_action_body">Server meminta akses yang tidak dapat MediaRo penuhi. Buka sumber publik atau tempel tautan publik baru, lalu coba lagi.</string>
     <string name="download_error_encryption">URL sumber tidak dapat dibaca dengan aman. Mulai ulang unduhan.</string>
     <string name="download_error_manifest">Manifest HLS/DASH tidak didukung untuk unduhan langsung.</string>
     <string name="download_error_interrupted">Unduhan terhenti dan dapat dilanjutkan.</string>
@@ -341,7 +341,7 @@
     <string name="files_action_export">Ekspor</string>
     <string name="files_action_delete">Hapus</string>
     <string name="files_delete_title">Hapus file?</string>
-    <string name="files_delete_body">%1$s akan dihapus dari perangkat dan riwayat DOLO.</string>
+    <string name="files_delete_body">%1$s akan dihapus dari perangkat dan riwayat MediaRo.</string>
     <string name="files_delete_confirm">Hapus</string>
     <string name="files_delete_success">File dihapus.</string>
     <string name="files_delete_failed">File tidak dapat dihapus.</string>

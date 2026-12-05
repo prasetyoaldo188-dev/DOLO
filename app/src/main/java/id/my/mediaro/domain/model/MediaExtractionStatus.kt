@@ -1,0 +1,18 @@
+package id.my.mediaro.domain.model
+
+enum class MediaExtractionStatus {
+    IDLE,
+    EXTRACTING,
+    SUCCESS,
+    PARTIAL_SUCCESS,
+    NO_MEDIA_FOUND,
+    UNSUPPORTED_PLATFORM,
+    UNSUPPORTED_MEDIA,
+    INVALID_MEDIA_URL,
+    UNSAFE_MEDIA_URL,
+    DRM_PROTECTED,
+    ACCESS_RESTRICTED,
+    SOURCE_METADATA_UNAVAILABLE,
+    PARSE_ERROR,
+    CANCELLED,
+}

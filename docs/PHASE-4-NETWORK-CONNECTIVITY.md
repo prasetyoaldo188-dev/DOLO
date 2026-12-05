@@ -1,5 +1,7 @@
 # Phase 4 — Network & Connectivity System
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang aman. Phase ini tidak menambahkan resolver tautan, scraper, downloader, queue, background download, pengelolaan file, akun, backend, cloud, analytics, atau permission baru.
 
 ## Tujuan

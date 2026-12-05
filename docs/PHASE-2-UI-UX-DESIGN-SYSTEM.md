@@ -1,5 +1,7 @@
 # Phase 2 — UI/UX Design System
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 ## Tujuan
 
 Phase 2 membangun antarmuka DOLO yang siap dipakai sebagai fondasi produk: empat layar utama, navigasi bawah, tema terang/gelap, komponen bersama, empty state yang jujur, aksesibilitas dasar, dan dokumentasi desain.

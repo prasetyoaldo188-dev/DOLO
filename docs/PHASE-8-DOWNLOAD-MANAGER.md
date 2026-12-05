@@ -1,5 +1,7 @@
 # Phase 8 — Download Manager
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 ## Status
 
 Implemented. Phase 8 menambahkan pengelolaan unduhan lokal yang persisten untuk kandidat media Phase 7. Implementasi mencakup validasi ulang jaringan, transfer HTTPS dengan resume, retry terbatas, penyimpanan MediaStore/SAF, notifikasi, Room migration, dan UI Unduhan/File Saya yang memakai data nyata.

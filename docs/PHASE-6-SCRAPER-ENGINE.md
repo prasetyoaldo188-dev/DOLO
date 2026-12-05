@@ -1,5 +1,7 @@
 # DOLO Phase 6 - Scraper Engine
 
+> Catatan historis: dokumen ini mendokumentasikan kondisi sebelum rebranding Phase 9. Nama DOLO, applicationId lama, dan path lama dipertahankan sebagai arsip. Identitas aktif ada di docs/PHASE-9-MEDIARO.md.
+
 ## Tujuan
 
 Phase 6 menambahkan pengambilan metadata publik dari halaman yang sudah dikenali oleh Phase 5. Pengguna dapat mengambil judul, deskripsi, nama situs, penulis, URL kanonik, dan URL gambar pratinjau. Permintaan berjalan langsung dari perangkat, hanya setelah pengguna menekan tombol metadata.

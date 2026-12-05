@@ -1,23 +1,24 @@
-# DOLO — Social Downloader
+# MediaRo: Social Downloader
 
-DOLO adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
+MediaRo adalah aplikasi Android native untuk menyimpan media sosial ke perangkat. Aplikasi ini dirancang **local-first** dan **hybrid online-offline**: data pengguna dan file unduhan tetap di perangkat, tanpa akun, tanpa backend privat, dan tanpa database cloud.
 
-Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Phase 7 menambahkan ekstraksi referensi media publik dari HTML yang sama tanpa request tambahan. Phase 8 menambahkan pengelolaan unduhan lokal yang persisten, aman, dan dapat dilanjutkan tanpa backend.
+Phase 1 membangun fondasi project yang bersih, aman, dan siap dikembangkan. Phase 2 membangun sistem antarmuka dan pengalaman pengguna untuk empat layar utama. Phase 3 menambahkan penyimpanan lokal untuk metadata unduhan dan preferensi tema. Phase 4 menambahkan pemantauan konektivitas dan fondasi HTTP yang hanya mengizinkan HTTPS. Phase 5 menambahkan pemeriksaan tautan lokal, pengenalan platform, dan penerimaan tautan dari Android Sharesheet. Phase 6 menambahkan pengambilan metadata publik langsung dari perangkat dengan batas keamanan dan tanpa backend. Phase 6.1 memperketat validasi IPv6 dan menolak Content-Type non-HTML sebelum body dibaca. Phase 6.2 mengganti validasi IPv6 menjadi allowlist alokasi IANA dengan prinsip default deny. Phase 7 menambahkan ekstraksi referensi media publik dari HTML yang sama tanpa request tambahan. Phase 8 menambahkan pengelolaan unduhan lokal yang persisten, aman, dan dapat dilanjutkan tanpa backend. Phase 9 menyelesaikan rebranding dari DOLO menjadi MediaRo, memindahkan identitas aplikasi ke `id.my.mediaro`, dan mendokumentasikan keputusan arsitektur ekstraksi serta unduhan.
 
 ## Status pengembangan
 
-- Phase 1 — Foundation: selesai dan terverifikasi CI (unit test, lint, dan debug APK).
-- Phase 2 — UI/UX design system: selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
-- Phase 3 — Local storage system: implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
-- Phase 4 — Network & connectivity system: implemented. Beranda menampilkan status konektivitas, repository menyediakan `StateFlow`, dan OkHttp client menolak koneksi non-HTTPS.
-- Phase 5 — URL detection engine: implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
-- Phase 6 — Scraper engine: implemented. Setelah tautan valid, Beranda dapat mengambil metadata publik seperti judul, deskripsi, penulis, dan URL pratinjau melalui HTTPS. Hasil hanya berada di memori dan tidak disimpan.
-- Phase 6.1 — Security hardening: implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
-- Phase 6.2 — IPv6 allocation hardening: implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak. NAT64 `64:ff9b::/96` divalidasi melalui IPv4 embedded agar alamat publik tetap dapat diakses tanpa membuka SSRF.
+- Phase 1 (Foundation): selesai dan terverifikasi CI (unit test, lint, dan debug APK).
+- Phase 2 (UI/UX design system): selesai. Material 3, empat layar, navigasi bawah, tema terang/gelap, empty state, dan dokumentasi desain tersedia.
+- Phase 3 (Local storage system): implemented. Room menyimpan metadata unduhan dan Preferences DataStore menyimpan tema secara persisten.
+- Phase 4 (Network & connectivity system): implemented. Beranda menampilkan status konektivitas, repository menyediakan `StateFlow`, dan OkHttp client menolak koneksi non-HTTPS.
+- Phase 5 (URL detection engine): implemented. Beranda memeriksa tautan secara lokal, mengenali platform dan jenis konten, serta menerima teks dari Android Sharesheet. Tidak ada request jaringan saat pemeriksaan.
+- Phase 6 (Scraper engine): implemented. Setelah tautan valid, Beranda dapat mengambil metadata publik seperti judul, deskripsi, penulis, dan URL pratinjau melalui HTTPS. Hasil hanya berada di memori dan tidak disimpan.
+- Phase 6.1 (Security hardening): implemented. Validasi IPv6 dibatasi ke Global Unicast yang aman, dan Content-Type non-HTML ditolak sebelum body dibaca.
+- Phase 6.2 (IPv6 allocation hardening): implemented. IPv6 hanya diterima jika cocok dengan alokasi IANA yang diizinkan; reserved range, unallocated gap, special-purpose, dan IPv4-mapped IPv6 ditolak. NAT64 `64:ff9b::/96` divalidasi melalui IPv4 embedded agar alamat publik tetap dapat diakses tanpa membuka SSRF.
 - Phase 7 - Media extractor: implemented. Beranda menampilkan kandidat video, audio, dan gambar dari Open Graph, Twitter Card, HTML, JSON-LD, dan data publik platform. URL divalidasi tanpa koneksi, DRM hanya dideteksi, dan manifest tidak diambil.
 - Platform dengan parser khusus: TikTok, Instagram, YouTube, X, dan Reddit. Facebook dan Pinterest secara eksplisit memakai jalur generik Open Graph/HTML; tidak ada ekstraktor platform kosong yang didaftarkan sebagai didukung.
 - Phase 8 - Download manager: implemented. Media yang eligible dapat diunduh dengan validasi ulang URL/DNS/pengalihan, progres nyata, jeda/lanjutkan/coba lagi/batalkan, notifikasi, penyimpanan MediaStore/SAF, dan riwayat lokal. URL sumber aktif dienkripsi dengan Android Keystore.
 - Pasca-Phase 8 - Repository hardening: implemented pada branch `maintenance/full-repository-hardening`. Kapasitas penyimpanan tidak lagi diabaikan saat pemeriksaan gagal, pemeriksaan kapasitas untuk panjang tidak diketahui dan perhitungan byte yang aman dari overflow ditambahkan, finalisasi MediaStore memverifikasi ukuran sebelum publikasi, penyimpanan riwayat menjadi bagian dari jalur sukses, status ekstraksi platform tidak lagi menelan error, dan Facebook/Pinterest secara eksplisit memakai jalur generik. Detail: [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md).
+- Phase 9 - MediaRo rebranding dan arsitektur: implemented pada branch `feature/phase-9-mediaro`. Identitas aplikasi menjadi MediaRo dengan applicationId/namespace `id.my.mediaro`, seluruh paket, kelas, resource, path unduhan, kanal notifikasi, kunci Keystore, schema Room, CI, dan dokumentasi diselaraskan. Ekstraksi dan unduhan tetap modular dan local-first. Keputusan arsitektur dicatat pada ADR. Detail: [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md).
 
 Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk validasi lokal, tombol metadata aktif setelah tautan valid, dan tombol Unduh hanya tampil untuk kandidat yang eligible. Kandidat media tetap ditandai sebagai referensi yang belum diverifikasi jaringan sampai proses unduhan memvalidasi ulang tautan, DNS, pengalihan, tipe konten, dan tanda tangan file.
 
@@ -49,12 +50,12 @@ Antarmuka tidak menampilkan data palsu. Tombol periksa tautan aktif untuk valida
 - Status: `QUEUED`, `VALIDATING`, `WAITING_FOR_NETWORK`, `DOWNLOADING`, `PAUSED`, `RETRY_WAIT`, `COMPLETED`, `FAILED`, `CANCELLED`, `NEEDS_USER_ACTION`, dan `INSUFFICIENT_STORAGE`, dengan transisi divalidasi satu state machine terpusat.
 - Deduplikasi: URL ternormalisasi + format + jenis media menghasilkan key unik; permintaan identik memakai task yang ada, dan key dilepas setelah selesai atau dibatalkan.
 - Retry: maksimal tiga kali untuk error sementara, status `RETRY_WAIT`, backoff eksponensial 1/2/4 detik dengan batas 30 detik, serta `Retry-After` maksimal 60 detik. Error akses 401/403/tautan hilang dan ketidakcocokan tanda tangan tidak diulang otomatis.
-- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/DOLO/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/DOLO` dan FileProvider. File sementara memakai `.part`. Kapasitas dicek dengan margin 64 MB untuk panjang yang diketahui maupun tidak diketahui, diperiksa ulang secara berkala berdasarkan byte aktual, dan error `ENOSPC` dipetakan ke `INSUFFICIENT_STORAGE`. Jika pemeriksaan kapasitas gagal, unduhan dihentikan dan tidak ditulis. Ukuran file MediaStore diverifikasi sebelum `IS_PENDING` dilepas; item yang ukurannya tidak cocok atau tidak dapat diverifikasi dihapus. `IS_PENDING` menjadi penanda commit MediaStore, sedangkan pada Android 8-9 file tujuan akhir dicadangkan saat prepare dan file `.part` baru dihapus setelah penyalinan serta verifikasi ukuran berhasil. Bila finalisasi berhasil tetapi status/riwayat gagal disimpan atau proses mati, eksekusi berikutnya memverifikasi file akhir (ukuran + signature) lalu menyelesaikan unduhan tanpa mengunduh ulang; artefak akhir yang rusak dihapus dan diunduh ulang. Pause mempertahankan artefak yang dapat dilanjutkan, sedangkan cancel menghapus file, riwayat, tujuan, dan URL sumber. Niat pembersihan disimpan lebih dulu di outbox Room `download_cleanup`; penghapusan file, riwayat, dan task diverifikasi sebelum referensi dikosongkan, lalu outbox diproses ulang saat aplikasi dibuka. Tidak ada batas ukuran unduhan arbitrer; pengamanan mengikuti kapasitas perangkat.
-- Tindakan pengguna: tautan kedaluwarsa atau akses yang dibatasi server menjadi `NEEDS_USER_ACTION`; DOLO tidak mengambil kredensial, cookie, atau melewati DRM/paywall.
-- Privasi: URL sumber aktif dienkripsi AES-GCM 256-bit dengan kunci Android Keystore `dolo_download_url_key_v1`. URL dihapus dari basis data setelah selesai atau dibatalkan; URL lengkap tidak ditulis ke log.
+- Penyimpanan: Android 10+ memakai `MediaStore.Downloads` di `Download/MediaRo/` dengan `IS_PENDING`; Android 8-9 memakai `getExternalFilesDir(DIRECTORY_DOWNLOADS)/MediaRo` dan FileProvider. File sementara memakai `.part`. Kapasitas dicek dengan margin 64 MB untuk panjang yang diketahui maupun tidak diketahui, diperiksa ulang secara berkala berdasarkan byte aktual, dan error `ENOSPC` dipetakan ke `INSUFFICIENT_STORAGE`. Jika pemeriksaan kapasitas gagal, unduhan dihentikan dan tidak ditulis. Ukuran file MediaStore diverifikasi sebelum `IS_PENDING` dilepas; item yang ukurannya tidak cocok atau tidak dapat diverifikasi dihapus. `IS_PENDING` menjadi penanda commit MediaStore, sedangkan pada Android 8-9 file tujuan akhir dicadangkan saat prepare dan file `.part` baru dihapus setelah penyalinan serta verifikasi ukuran berhasil. Bila finalisasi berhasil tetapi status/riwayat gagal disimpan atau proses mati, eksekusi berikutnya memverifikasi file akhir (ukuran + signature) lalu menyelesaikan unduhan tanpa mengunduh ulang; artefak akhir yang rusak dihapus dan diunduh ulang. Pause mempertahankan artefak yang dapat dilanjutkan, sedangkan cancel menghapus file, riwayat, tujuan, dan URL sumber. Niat pembersihan disimpan lebih dulu di outbox Room `download_cleanup`; penghapusan file, riwayat, dan task diverifikasi sebelum referensi dikosongkan, lalu outbox diproses ulang saat aplikasi dibuka. Tidak ada batas ukuran unduhan arbitrer; pengamanan mengikuti kapasitas perangkat.
+- Tindakan pengguna: tautan kedaluwarsa atau akses yang dibatasi server menjadi `NEEDS_USER_ACTION`; MediaRo tidak mengambil kredensial, cookie, atau melewati DRM/paywall.
+- Privasi: URL sumber aktif dienkripsi AES-GCM 256-bit dengan kunci Android Keystore `mediaro_download_url_key_v1`. URL dihapus dari basis data setelah selesai atau dibatalkan; URL lengkap tidak ditulis ke log.
 - Riwayat: penyimpanan riwayat adalah bagian dari jalur sukses. Insert yang gagal, update yang mengembalikan `false`, dan update yang melempar exception semuanya membuat unduhan ditandai gagal, file hasil dihapus, dan pengguna dapat mencoba lagi; kegagalan tidak lagi diabaikan diam-diam.
 - Latar belakang: Android 14+ memakai JobScheduler user-initiated data transfer; Android 8-13 memakai foreground service `dataSync` saat diperlukan.
-- Notifikasi: kanal `dolo_downloads`, progres byte, aksi pause/resume/retry/cancel, dan tap untuk membuka layar Unduhan. Izin `POST_NOTIFICATIONS` diminta saat runtime pada Android 13+.
+- Notifikasi: kanal `mediaro_downloads`, progres byte, aksi pause/resume/retry/cancel, dan tap untuk membuka layar Unduhan. Izin `POST_NOTIFICATIONS` diminta saat runtime pada Android 13+.
 - Database: Room versi 4 dengan migrasi non-destruktif `MIGRATION_1_2`, `MIGRATION_2_3`, dan `MIGRATION_3_4`; data lama, `download_history`, preferensi, serta outbox pembersihan tetap dipertahankan.
 
 Batas yang disengaja: tidak ada backend, akun, cloud, telemetry, proxy, cookie extraction, DRM bypass, paywall/CAPTCHA/anti-bot bypass, atau penggabungan HLS/DASH. Unduhan langsung hanya untuk referensi media tunggal yang lolos validasi.
@@ -87,12 +88,12 @@ Versi dependency dikunci melalui `gradle/libs.versions.toml`.
 
 ## Identitas aplikasi
 
-- Nama: **DOLO**
-- Nama lengkap: **DOLO — Social Downloader**
-- Application ID: `id.prasetyoaldo.dolo`
-- Namespace: `id.prasetyoaldo.dolo`
-- versionName: `0.1.0`
-- versionCode: `1`
+- Nama: **MediaRo**
+- Nama lengkap: **MediaRo: Social Downloader**
+- Application ID: `id.my.mediaro`
+- Namespace: `id.my.mediaro`
+- versionName: `0.2.0`
+- versionCode: `2`
 
 Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistribusikan.
 
@@ -100,10 +101,10 @@ Application ID bersifat permanen dan tidak boleh diubah setelah aplikasi didistr
 
 Navigasi utama menggunakan bottom navigation dengan empat destinasi yang semuanya tersedia:
 
-1. **Beranda** — indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, pengambilan metadata publik, catatan privasi, dan ringkasan fitur berikutnya.
-2. **Unduhan** — antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
-3. **File Saya** — daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
-4. **Pengaturan** — pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
+1. **Beranda**: indikator konektivitas, input tautan, tombol tempel, pemeriksaan tautan lokal, hasil pengenalan platform, pengambilan metadata publik, catatan privasi, dan ringkasan fitur berikutnya.
+2. **Unduhan**: antrean nyata dengan filter Semua/Aktif/Dijeda/Selesai/Gagal/Dibatalkan, progres byte, status, error, dan aksi jeda/lanjutkan/coba lagi/batalkan/hapus/buka.
+3. **File Saya**: daftar file selesai dengan filter Semua/Video/Audio/Gambar, buka, ekspor lewat SAF, dan hapus dengan konfirmasi.
+4. **Pengaturan**: pemilih tema Sistem/Terang/Gelap, dialog kebijakan privasi, izin aplikasi, bantuan, dan informasi versi.
 
 Perilaku navigasi:
 
@@ -114,12 +115,12 @@ Perilaku navigasi:
 - Teks yang dibagikan melalui `ACTION_SEND` bertipe `text/plain` dibuka di Beranda, diperiksa sekali, lalu payload intent dibersihkan.
 - Beberapa tautan dalam satu teks ditampilkan sebagai pilihan; pengguna memilih satu tautan untuk diperiksa.
 - Setelah tautan valid, pengguna dapat mengambil metadata publik, membatalkan permintaan, dan mencoba ulang saat gagal. Metadata tidak disimpan setelah URL berubah.
-- Setelah metadata berhasil, kandidat video/audio/gambar yang eligible menampilkan tombol Unduh. Jika izin notifikasi belum diberikan, DOLO memintanya sekali; penolakan tidak menghentikan unduhan.
+- Setelah metadata berhasil, kandidat video/audio/gambar yang eligible menampilkan tombol Unduh. Jika izin notifikasi belum diberikan, MediaRo memintanya sekali; penolakan tidak menghentikan unduhan.
 - Notifikasi progres membuka layar Unduhan dan menyediakan aksi jeda, lanjutkan, coba lagi, atau batalkan sesuai status.
 
 ## Design system
 
-- Palet utama berasal dari identitas teal DOLO `#00696B`, dengan aksen teal terang pada mode gelap.
+- Palet utama berasal dari identitas teal MediaRo `#00696B`, dengan aksen teal terang pada mode gelap.
 - Warna semantik Material 3 mencakup background, surface, surface container, outline, primary, secondary, dan error.
 - Tipografi memakai font sistem dengan skala display, headline, title, body, dan label.
 - Radius dibatasi pada 6, 10, 14, 20, dan 28 dp; chip filter menggunakan bentuk kapsul karena fungsi seleksinya.
@@ -134,15 +135,15 @@ Detail keputusan desain ada di [docs/PHASE-2-UI-UX-DESIGN-SYSTEM.md](docs/PHASE-
 ## Struktur project
 
 ```text
-DOLO/
+MediaRo/
 ├── .github/workflows/android-ci.yml
 ├── app/
 │   ├── build.gradle.kts
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml
-│       │   ├── java/id/prasetyoaldo/dolo/
-│       │   │   ├── DoloApplication.kt
+│       │   ├── java/id/my/mediaro/
+│       │   │   ├── MediaRoApplication.kt
 │       │   │   ├── MainActivity.kt
 │       │   │   ├── data/
 │       │   │   │   ├── download/
@@ -171,14 +172,14 @@ DOLO/
 │       │   │   │   │   └── Download*.kt
 │       │   │   │   └── repository/DownloadTaskRepository.kt
 │       │   │   └── ui/
-│       │   │       ├── DoloApp.kt
+│       │   │       ├── MediaRoApp.kt
 │       │   │       ├── components/
-│       │   │       │   ├── DoloComponents.kt
-│       │   │       │   ├── DoloConnectivityStatus.kt
-│       │   │       │   ├── DoloMediaCandidatesSection.kt
-│       │   │       │   ├── DoloScraperResultCard.kt
-│       │   │       │   └── DoloUrlResultCard.kt
-│       │   │       ├── navigation/DoloDestination.kt
+│       │   │       │   ├── MediaRoComponents.kt
+│       │   │       │   ├── MediaRoConnectivityStatus.kt
+│       │   │       │   ├── MediaRoMediaCandidatesSection.kt
+│       │   │       │   ├── MediaRoScraperResultCard.kt
+│       │   │       │   └── MediaRoUrlResultCard.kt
+│       │   │       ├── navigation/MediaRoDestination.kt
 │       │   │       ├── screens/
 │       │   │       │   ├── home/HomeScreen.kt
 │       │   │       │   ├── downloads/
@@ -200,7 +201,7 @@ DOLO/
 │       │           ├── file_paths.xml
 │       │           └── network_security_config.xml
 │       ├── schemas/
-│       ├── test/java/id/prasetyoaldo/dolo/
+│       ├── test/java/id/my/mediaro/
 │       │   ├── AppIdentityTest.kt
 │       │   ├── data/
 │       │   │   ├── download/
@@ -208,9 +209,9 @@ DOLO/
 │       │   ├── domain/model/
 │       │   │   ├── DownloadEligibilityTest.kt
 │       │   │   └── DownloadTaskTest.kt
-│       │   └── ui/navigation/DoloDestinationTest.kt
-│       └── androidTest/java/id/prasetyoaldo/dolo/
-│           ├── DoloMediaCandidatesSectionTest.kt
+│       │   └── ui/navigation/MediaRoDestinationTest.kt
+│       └── androidTest/java/id/my/mediaro/
+│           ├── MediaRoMediaCandidatesSectionTest.kt
 │           └── MainActivityTest.kt
 ├── docs/
 │   ├── PHASE-1-FOUNDATION.md
@@ -220,7 +221,11 @@ DOLO/
 │   ├── PHASE-5-URL-DETECTION.md
 │   ├── PHASE-6-SCRAPER-ENGINE.md
 │   ├── PHASE-7-MEDIA-EXTRACTOR.md
-│   └── PHASE-8-DOWNLOAD-MANAGER.md
+│   ├── PHASE-8-DOWNLOAD-MANAGER.md
+│   ├── PHASE-9-MEDIARO.md
+│   └── adr/
+│       ├── 0001-kotlin-only-core.md
+│       └── 0002-no-third-party-extractor.md
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -235,7 +240,7 @@ DOLO/
 ## Cara membuka project
 
 1. Install Android Studio versi terbaru yang mendukung Android Gradle Plugin 9.5.
-2. Buka folder root project DOLO.
+2. Buka folder root project MediaRo.
 3. Biarkan Gradle menyinkronkan dependency.
 4. Pastikan SDK Platform 37.1 dan Build Tools 37.0.0 terpasang.
 5. Jalankan konfigurasi `app` pada emulator atau perangkat dengan Android 8.0 ke atas.
@@ -278,7 +283,7 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 10. Memverifikasi identitas APK.
 11. Mengunggah debug APK sebagai artifact.
 
-Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumnya, job berhenti setelah 25 detik dengan log `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused`; runner hosted tersebut tidak mengekspos `/dev/kvm`. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/DOLO/actions).
+Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumnya, job berhenti setelah 25 detik dengan log `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused`; runner hosted tersebut tidak mengekspos `/dev/kvm`. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/MediaRo/actions).
 
 ## Dokumentasi
 
@@ -291,3 +296,8 @@ Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumny
 - [docs/PHASE-7-MEDIA-EXTRACTOR.md](docs/PHASE-7-MEDIA-EXTRACTOR.md)
 - [docs/PHASE-8-DOWNLOAD-MANAGER.md](docs/PHASE-8-DOWNLOAD-MANAGER.md)
 - [docs/POST-PHASE-8-REMEDIATION.md](docs/POST-PHASE-8-REMEDIATION.md)
+- [docs/PHASE-9-MEDIARO.md](docs/PHASE-9-MEDIARO.md)
+- [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
+- [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
+
+Dokumen Phase 1 sampai Phase 8 adalah arsip historis. Nama dan applicationId lama pada dokumen tersebut sengaja dipertahankan untuk merekam kondisi saat fase itu dikerjakan. Identitas yang berlaku saat ini adalah MediaRo `id.my.mediaro`.
