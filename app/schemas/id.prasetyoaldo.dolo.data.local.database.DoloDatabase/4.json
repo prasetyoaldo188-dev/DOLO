@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "384ec50a5180e2bbea53a55b2eacc9e2",
+    "identityHash": "2d6b199b4c73dd81762769155b736a1e",
     "entities": [
       {
         "tableName": "download_cleanup",
@@ -312,7 +312,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '384ec50a5180e2bbea53a55b2eacc9e2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2d6b199b4c73dd81762769155b736a1e')"
     ]
   }
 }
