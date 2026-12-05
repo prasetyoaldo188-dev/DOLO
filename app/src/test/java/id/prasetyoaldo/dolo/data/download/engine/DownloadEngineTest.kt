@@ -214,6 +214,27 @@ class DownloadEngineTest {
     }
 
     @Test
+    fun signatureMismatchCleanupFailureKeepsReferences() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage(deleteSucceeds = false)
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, "bukan media".toByteArray(), "video/mp4"),
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertEquals(DownloadError.STORAGE_ERROR, task.error)
+        assertEquals("content://download/$taskId", task.destinationUri)
+        assertEquals("mem:$taskId", task.partialPath)
+        assertTrue(storage.deletedTargets > 0)
+    }
+
+    @Test
     fun capacityProbeFailureStopsDownload() = runTest {
         val repository = FakeTaskRepository(task())
         val storage = FakeStorage(availableError = IOException("stat gagal"))

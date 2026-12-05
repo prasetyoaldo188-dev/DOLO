@@ -193,7 +193,12 @@ class DownloadEngine(
                     lastModified = task.lastModified,
                 )
             }
-            deleteArtifact(target, task)
+            if (!deleteArtifact(target, task)) {
+                throw DownloadFailure(
+                    DownloadError.STORAGE_ERROR,
+                    "File unduhan lama tidak dapat dibersihkan.",
+                )
+            }
             resetDestination(task)
             return null
         }
@@ -217,7 +222,12 @@ class DownloadEngine(
             throw storageFailure(error, "File unduhan tidak dapat dibaca.")
         }
         if (signatureValidator.validate(prefix, task.format, task.mediaType) != MediaSignatureResult.VALID) {
-            deleteArtifact(target, task)
+            if (!deleteArtifact(target, task)) {
+                throw DownloadFailure(
+                    DownloadError.STORAGE_ERROR,
+                    "File unduhan tidak dapat dibersihkan.",
+                )
+            }
             resetDestination(task)
             return null
         }
@@ -228,7 +238,9 @@ class DownloadEngine(
                 sizeBytes = actual,
             )
         } catch (error: IOException) {
-            deleteArtifact(target, task)
+            if (!deleteArtifact(target, task)) {
+                throw storageFailure(error, "File unduhan tidak dapat diselesaikan.")
+            }
             resetDestination(task)
             return null
         }
@@ -387,7 +399,12 @@ class DownloadEngine(
 
                     416 -> {
                         existingTarget?.let { target ->
-                            deleteArtifact(target, task)
+                            if (!deleteArtifact(target, task)) {
+                                throw DownloadFailure(
+                                    DownloadError.STORAGE_ERROR,
+                                    "File unduhan tidak dapat dibersihkan.",
+                                )
+                            }
                         }
                         resetDestination(task)
                         throw DownloadFailure(
@@ -639,7 +656,12 @@ class DownloadEngine(
             throw storageFailure(error, "File unduhan tidak dapat dibaca.")
         }
         if (signatureValidator.validate(prefix, task.format, task.mediaType) != MediaSignatureResult.VALID) {
-            deleteArtifact(target, task)
+            if (!deleteArtifact(target, task)) {
+                throw DownloadFailure(
+                    DownloadError.STORAGE_ERROR,
+                    "File unduhan tidak dapat dibersihkan.",
+                )
+            }
             resetDestination(task)
             throw DownloadFailure(
                 error = DownloadError.CONTENT_SIGNATURE_MISMATCH,
@@ -677,13 +699,19 @@ class DownloadEngine(
     private suspend fun deleteArtifact(
         target: DownloadStorageTarget,
         task: DownloadTask?,
-    ) {
-        val cleared = runCatching { storage.delete(target) }.getOrDefault(false)
-        if (cleared) return
-        val manager = cleanup ?: return
-        val owner = task ?: return
-        withContext(NonCancellable) {
-            runCatching {
+    ): Boolean {
+        val cleared = try {
+            storage.delete(target)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            false
+        }
+        if (cleared) return true
+        val manager = cleanup ?: return false
+        val owner = task ?: return false
+        return withContext(NonCancellable) {
+            try {
                 manager.enqueue(
                     task = owner.copy(
                         destinationUri = target.destinationUri,
@@ -692,6 +720,10 @@ class DownloadEngine(
                     deleteTask = false,
                     clearSourceUrl = false,
                 )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                false
             }
         }
     }
@@ -702,7 +734,12 @@ class DownloadEngine(
         reason: String,
     ): Nothing {
         target?.let { storageTarget ->
-            deleteArtifact(storageTarget, task)
+            if (!deleteArtifact(storageTarget, task)) {
+                throw DownloadFailure(
+                    DownloadError.STORAGE_ERROR,
+                    "File unduhan tidak dapat dibersihkan.",
+                )
+            }
         }
         resetDestination(task)
         throw RestartDownloadException(reason)
@@ -823,17 +860,27 @@ class DownloadEngine(
         val manager = cleanup
         if (manager != null) {
             val queued = withContext(NonCancellable) {
-                runCatching {
+                try {
                     manager.enqueue(
                         task = current,
                         deleteTask = false,
                         clearSourceUrl = false,
                     )
-                }.getOrDefault(false)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    false
+                }
             }
             if (queued) {
                 withContext(NonCancellable) {
-                    runCatching { manager.process(task.id) }
+                    try {
+                        manager.process(task.id)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        Unit
+                    }
                 }
                 repository.getById(task.id)?.let(notifier::notifyFailed)
                 return
@@ -843,10 +890,22 @@ class DownloadEngine(
         withContext(NonCancellable) {
             val target = targetFor(current)
             val storageCleared = target?.let { storageTarget ->
-                runCatching { storage.delete(storageTarget) }.getOrDefault(false)
+                try {
+                    storage.delete(storageTarget)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    false
+                }
             } ?: true
             if (!storageCleared) return@withContext
-            runCatching { historyRepository.delete(task.id) }
+            try {
+                historyRepository.delete(task.id)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Unit
+            }
             val now = currentTimeMillis()
             repository.updateDestination(
                 id = task.id,
