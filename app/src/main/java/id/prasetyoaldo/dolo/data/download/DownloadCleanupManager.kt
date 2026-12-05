@@ -114,11 +114,10 @@ class DownloadCleanupManager(
     }
 
     private fun isSuperseded(entry: DownloadCleanupEntry, task: DownloadTask): Boolean {
+        if (entry.deleteTask) return false
         val targetChanged = task.destinationUri != entry.destinationUri ||
             task.partialPath != entry.partialPath
-        if (task.status == DownloadStatus.COMPLETED) {
-            return targetChanged || !entry.deleteTask
-        }
+        if (task.status == DownloadStatus.COMPLETED) return true
         return targetChanged && (task.destinationUri != null || task.partialPath != null)
     }
 

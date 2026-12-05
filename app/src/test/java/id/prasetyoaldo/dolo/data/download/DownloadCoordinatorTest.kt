@@ -490,6 +490,34 @@ class DownloadCoordinatorTest {
     }
 
     @Test
+    fun deleteCompletedTaskIgnoresStaleArtifactCleanupTarget() = runTest {
+        val task = task("task-delete", DownloadStatus.COMPLETED).copy(
+            destinationUri = "content://download/new",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val storage = FakeStorage()
+        val cleanup = FakeCleanupRepository()
+        cleanup.entries[task.id] = cleanupEntry(task.id, "content://download/old").copy(
+            partialPath = "mem:old",
+        )
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            storage = storage,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.delete(task.id)
+
+        assertNull(repository.tasks[task.id])
+        assertTrue(history.items.isEmpty())
+        assertTrue(cleanup.entries.isEmpty())
+        assertEquals("content://download/new", storage.deletedTargets.single().destinationUri)
+    }
+
+    @Test
     fun deleteCleanupIsReprocessedAfterProcessDeath() = runTest {
         val task = task("task-delete", DownloadStatus.COMPLETED).copy(
             destinationUri = "content://download/task-delete",
