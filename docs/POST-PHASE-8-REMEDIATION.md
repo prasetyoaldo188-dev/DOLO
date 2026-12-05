@@ -136,12 +136,50 @@ Pada `AndroidDownloadStorageTest`:
 - `finalizeMediaStoreFailsWhenSizeReadThrows` — kegagalan baca ukuran gagal dan membersihkan item.
 - `finalizeMediaStoreDeletesItemWhenPublishFails` — kegagalan publikasi menghapus item.
 - `finalizeMediaStoreDeletesItemWhenExpectedSizeIsInvalid` — ukuran yang diharapkan tidak valid menghapus item.
+- `finalizedSizeReturnsNullWhileItemIsPending`, `finalizedSizeReturnsPublishedSize`, dan `finalizedSizeReturnsNullWhenPublicationStateIsUnknown` — `finalizedSize` hanya melaporkan artefak yang sudah dipublikasikan.
+
+Pada `AndroidDownloadStorageLegacyTest` (Robolectric SDK 28):
+
+- `prepareReservesFinalFileAndPartial` — prepare mencadangkan file akhir, membuat `.part`, dan menyimpan URI FileProvider.
+- `finalizeCopiesPartialToReservedFinalAndDeletesPartial` — finalisasi menyalin `.part`, memverifikasi ukuran, dan menghapus `.part`.
+- `finalizedSizeReturnsNullWhenFinalIsEmpty` — file akhir kosong tidak dianggap selesai.
+- `deleteRemovesReservedFinalAndPartial` — delete membersihkan file akhir dan `.part`.
+
+Pada `DownloadEngineTest` (siklus hidup):
+
+- `resumesFinalizedArtifactWithoutRedownloading` — artefak akhir valid menyelesaikan unduhan tanpa transport.
+- `cancellationAfterFinalizeIsRecoveredOnNextRun` — pembatalan setelah finalisasi dipulihkan pada eksekusi berikutnya.
+- `cancellationAfterHistoryInsertDoesNotDuplicateHistoryOnResume` — insert riwayat yang terulang tidak menggandakan entri.
+- `corruptFinalizedArtifactIsRemovedAndRedownloaded` — artefak akhir rusak dihapus dan diunduh ulang.
+- `unknownLengthPartialIsNotFinalizedPrematurely` — `.part` berpanjang tidak diketahui tidak difinalisasi.
+- `cancellationBeforeFinalizeLeavesNoFinalArtifact` — pembatalan sebelum finalisasi tidak meninggalkan file akhir.
+
+Pada `DownloadCoordinatorTest` (siklus hidup):
+
+- `cancelDeletesHistoryAndClearsDestination` — cancel menghapus riwayat, tujuan, progres, dan URL sumber.
+- `cancelCompletedTaskLeavesHistoryAndArtifact` — cancel pada task selesai tidak menghapus apa pun.
+- `pauseAfterCompletionKeepsCompleted`, `pauseThenCancelEndsCancelled`, `concurrentPauseAndCancelEndsCancelled` — transisi pause/cancel konsisten.
+- `resumeAfterPauseSchedulesOnlyOnce` — resume berulang hanya menjadwalkan sekali.
 
 Pada `PlatformMediaExtractorsTest`:
 
 - Registry hanya mengembalikan ekstraktor untuk platform dengan parser khusus; Facebook dan Pinterest harus `null`.
 
 Test lama yang relevan tetap dipertahankan, termasuk penyelesaian unduhan valid, resume `206`, penolakan rentang tidak cocok, kegagalan penyimpanan, ketidakcocokan tanda tangan, dan pemakaian jalur generik Facebook/Pinterest.
+
+## Pengerasan siklus unduhan (pause, cancel, process death)
+
+**Temuan.** Finalisasi file dan pembaruan status/riwayat tidak atomik. Pembatalan atau process death setelah file akhir dipublikasikan tetapi sebelum status `COMPLETED` dan riwayat tersimpan dapat meninggalkan file akhir tanpa riwayat, atau riwayat tanpa file. Cancel juga tidak selalu menghapus riwayat dan tidak mereset tujuan/progres. Pada Android 8-9, file akhir lama dan `partialPath` basi dapat tertinggal. `recoverInterrupted` dapat menjadwalkan ulang task yang job-nya masih aktif, dan pause/resume/cancel yang berjalan bersamaan dapat saling menimpa status.
+
+**Perbaikan.**
+
+- Penanda commit tanpa perubahan skema Room: MediaStore memakai `IS_PENDING` (pending = belum commit, published = commit), sedangkan Android 8-9 mencadangkan file tujuan akhir kosong saat `prepare` dan menyimpan URI FileProvider-nya di `destinationUri`, lalu `finalize` menyalin `.part` ke file akhir, memverifikasi ukuran, dan menghapus `.part` sebagai penanda commit.
+- `DownloadStorage.finalizedSize` dan `MediaStoreGateway.isPending` memungkinkan engine memeriksa artefak akhir sebelum transfer. Jika ukuran dan signature cocok, unduhan diselesaikan tanpa jaringan; jika finalisasi sudah siap tetapi belum dipublikasikan, artefak difinalisasi; jika artefak akhir rusak, artefak dihapus dan diunduh ulang.
+- Pemeriksaan recovery hanya menganggap artefak selesai jika `totalBytes` diketahui dan positif, sehingga `.part` berpanjang tidak diketahui tidak difinalisasi prematur.
+- `DownloadCoordinator` menyerialkan pause/resume/retry/cancel/delete per task dengan `Mutex`. Cancel menghapus file, riwayat, tujuan, progres, dan URL sumber; pause mempertahankan artefak yang dapat dilanjutkan; `recoverInterrupted` melewati task yang job-nya masih aktif.
+- `finishDownload` menyatukan penyimpanan tujuan, riwayat, dan status akhir; kegagalan di tengah jalur membersihkan artefak dan riwayat agar tidak ada data yatim.
+
+**Batas.** Rekonsiliasi riwayat untuk data lama yang sudah terlanjur tidak konsisten tidak dijalankan otomatis. Perilaku MediaStore/FileProvider tetap perlu diverifikasi pada perangkat Android 10+ dan 8-9.
 
 ## Perilaku yang diharapkan setelah perbaikan
 

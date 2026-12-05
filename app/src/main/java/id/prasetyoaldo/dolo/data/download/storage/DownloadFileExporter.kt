@@ -29,18 +29,24 @@ class DownloadFileExporter(
         }
     }.getOrDefault(false)
 
+    fun resolve(uri: Uri): File? = runCatching {
+        if (!isFileProviderUri(uri)) return@runCatching null
+        val segments = uri.pathSegments
+        if (segments.size < 2) return@runCatching null
+        val root = fileProviderRoot(segments.first()) ?: return@runCatching null
+        val relative = segments.drop(1).joinToString(File.separator)
+        if (relative.isBlank()) return@runCatching null
+        val canonicalRoot = root.canonicalFile
+        val file = File(canonicalRoot, relative).canonicalFile
+        if (!file.path.startsWith(canonicalRoot.path + File.separator)) return@runCatching null
+        file
+    }.getOrNull()
+
     private fun isFileProviderUri(uri: Uri): Boolean =
         uri.scheme == "content" && uri.authority == "${appContext.packageName}.fileprovider"
 
     private fun deleteFileProviderUri(uri: Uri): Boolean {
-        val segments = uri.pathSegments
-        if (segments.size < 2) return false
-        val root = fileProviderRoot(segments.first()) ?: return false
-        val relative = segments.drop(1).joinToString(File.separator)
-        if (relative.isBlank()) return false
-        val canonicalRoot = root.canonicalFile
-        val file = File(canonicalRoot, relative).canonicalFile
-        if (!file.path.startsWith(canonicalRoot.path + File.separator)) return false
+        val file = resolve(uri) ?: return false
         return !file.exists() || file.delete()
     }
 

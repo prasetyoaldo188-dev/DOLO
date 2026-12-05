@@ -19,6 +19,8 @@ internal interface MediaStoreGateway {
 
     fun querySize(uri: Uri): Long?
 
+    fun isPending(uri: Uri): Boolean?
+
     fun nameExists(name: String, relativePath: String): Boolean
 
     fun openOutputStream(uri: Uri, mode: String): OutputStream?
@@ -40,18 +42,32 @@ internal class ContentResolverMediaStoreGateway(
 
     override fun delete(uri: Uri): Int = resolver.delete(uri, null, null)
 
-    override fun querySize(uri: Uri): Long? {
+    override fun querySize(uri: Uri): Long? = runCatching {
         val projection = arrayOf(OpenableColumns.SIZE)
         resolver.query(uri, projection, null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val index = cursor.getColumnIndex(OpenableColumns.SIZE)
                 if (index >= 0 && !cursor.isNull(index)) {
-                    return cursor.getLong(index).takeIf { it >= 0L }
+                    return@runCatching cursor.getLong(index).takeIf { it >= 0L }
                 }
             }
         }
-        return null
-    }
+        null
+    }.getOrNull()
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun isPending(uri: Uri): Boolean? = runCatching {
+        val projection = arrayOf(MediaStore.Downloads.IS_PENDING)
+        resolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(MediaStore.Downloads.IS_PENDING)
+                if (index >= 0 && !cursor.isNull(index)) {
+                    return@runCatching cursor.getInt(index) != 0
+                }
+            }
+        }
+        null
+    }.getOrNull()
 
     @RequiresApi(Build.VERSION_CODES.Q)
     override fun nameExists(name: String, relativePath: String): Boolean {
@@ -71,12 +87,14 @@ internal class ContentResolverMediaStoreGateway(
     }
 
     override fun openOutputStream(uri: Uri, mode: String): OutputStream? =
-        resolver.openOutputStream(uri, mode)
+        runCatching { resolver.openOutputStream(uri, mode) }.getOrNull()
 
-    override fun openInputStream(uri: Uri): InputStream? = resolver.openInputStream(uri)
+    override fun openInputStream(uri: Uri): InputStream? =
+        runCatching { resolver.openInputStream(uri) }.getOrNull()
 
-    override fun openFileDescriptorSize(uri: Uri): Long? =
+    override fun openFileDescriptorSize(uri: Uri): Long? = runCatching {
         resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
             descriptor.statSize.takeIf { it >= 0L }
         }
+    }.getOrNull()
 }

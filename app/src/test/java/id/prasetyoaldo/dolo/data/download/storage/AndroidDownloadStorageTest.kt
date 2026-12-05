@@ -17,6 +17,7 @@ import java.io.OutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -182,6 +183,38 @@ class AndroidDownloadStorageTest {
     }
 
     @Test
+    fun finalizedSizeReturnsNullWhileItemIsPending() = runTest {
+        val gateway = FakeMediaStoreGateway(metadataSize = 64L, pending = true)
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        assertNull(storage.finalizedSize(target(), 64L))
+    }
+
+    @Test
+    fun finalizedSizeReturnsPublishedSize() = runTest {
+        val gateway = FakeMediaStoreGateway(
+            descriptorSize = 64L,
+            metadataSize = 64L,
+            pending = false,
+        )
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        assertEquals(64L, storage.finalizedSize(target(), 64L))
+    }
+
+    @Test
+    fun finalizedSizeReturnsNullWhenPublicationStateIsUnknown() = runTest {
+        val gateway = FakeMediaStoreGateway(
+            descriptorSize = 64L,
+            metadataSize = 64L,
+            pending = null,
+        )
+        val storage = AndroidDownloadStorage(context, gateway)
+
+        assertNull(storage.finalizedSize(target(), 64L))
+    }
+
+    @Test
     fun finalizeMediaStoreDeletesItemWhenExpectedSizeIsInvalid() = runTest {
         val gateway = FakeMediaStoreGateway(descriptorSize = 64L, metadataSize = 64L)
         val storage = AndroidDownloadStorage(context, gateway)
@@ -240,6 +273,7 @@ class AndroidDownloadStorageTest {
         private val metadataError: Exception? = null,
         private val streamError: Exception? = null,
         private val updateResult: Int = 1,
+        private val pending: Boolean? = null,
     ) : MediaStoreGateway {
         var insertedValues: ContentValues? = null
         var published = false
@@ -266,6 +300,8 @@ class AndroidDownloadStorageTest {
             metadataError?.let { throw it }
             return metadataSize
         }
+
+        override fun isPending(uri: Uri): Boolean? = pending
 
         override fun nameExists(name: String, relativePath: String): Boolean = false
 

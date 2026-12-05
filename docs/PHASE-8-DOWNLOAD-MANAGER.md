@@ -207,7 +207,8 @@ Database `dolo_local.db` naik dari versi 1 ke versi 2, lalu ke versi 3.
 - Android 15/16 membatasi foreground service `dataSync`; karena itu Android 14+ memakai JobScheduler user-initiated.
 - JobScheduler tetap tunduk pada kuota sistem; unduhan besar bisa dijeda oleh sistem.
 - Job user-initiated tidak dipaksakan menjadi persisted karena aturan reboot Android. Setelah reboot, unduhan yang belum selesai dipulihkan saat aplikasi dibuka kembali, bukan dijamin berjalan di latar belakang tanpa membuka aplikasi.
-- Proses yang dimatikan paksa dapat meninggalkan task aktif; task tersebut dikembalikan ke `QUEUED` saat aplikasi dibuka.
+- Proses yang dimatikan paksa dapat meninggalkan task aktif; task tersebut dikembalikan ke `QUEUED` saat aplikasi dibuka. Jika file akhir sudah selesai dipublikasikan tetapi status/riwayat belum tersimpan, eksekusi berikutnya memverifikasi ukuran dan signature lalu menyelesaikan tanpa mengunduh ulang; artefak akhir rusak dihapus dan diunduh ulang.
+- Pause mempertahankan file sementara dan tujuan yang dapat dilanjutkan; cancel menghapus file, riwayat, tujuan, progres, dan URL sumber. Pada Android 8-9 file tujuan akhir dicadangkan saat prepare dan `.part` dihapus setelah salinan terverifikasi; pada Android 10+ `IS_PENDING` menjadi penanda commit.
 - File yang gagal dapat di-retry selama URL sumber masih tersedia.
 - URL bertanda tangan yang kedaluwarsa menjadi `NEEDS_USER_ACTION` dan harus diambil ulang dari metadata atau tautan publik baru.
 - Tidak ada jaminan unduhan berhasil untuk semua platform; server dapat membatasi akses, mengubah URL, atau memakai DRM.

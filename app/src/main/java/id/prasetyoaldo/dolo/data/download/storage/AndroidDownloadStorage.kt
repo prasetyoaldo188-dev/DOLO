@@ -103,6 +103,41 @@ class AndroidDownloadStorage internal constructor(
         return finalizeLegacyFile(target, task, sizeBytes)
     }
 
+    override suspend fun finalizedSize(
+        target: DownloadStorageTarget,
+        expectedSize: Long,
+    ): Long? {
+        val uri = target.destinationUri?.let { value -> Uri.parse(value) } ?: return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY) {
+            val pending = try {
+                mediaStore.isPending(uri)
+            } catch (error: Exception) {
+                null
+            }
+            if (pending != false) return null
+            val size = try {
+                mediaStore.openFileDescriptorSize(uri)
+            } catch (error: Exception) {
+                null
+            } ?: try {
+                mediaStore.querySize(uri)
+            } catch (error: Exception) {
+                null
+            }
+            return size?.takeIf { it > 0L }
+        }
+        if (uri.authority == "${context.packageName}.fileprovider") {
+            val file = fileExporter.resolve(uri) ?: return null
+            if (!file.exists()) return null
+            val length = file.length()
+            if (length <= 0L) return null
+            if (length == expectedSize) return length
+            val partialExists = target.partialPath?.let { path -> File(path).exists() } == true
+            return if (partialExists) null else length
+        }
+        return null
+    }
+
     override suspend fun delete(target: DownloadStorageTarget) {
         target.partialPath?.let { path ->
             runCatching { File(path).delete() }
@@ -252,34 +287,46 @@ class AndroidDownloadStorage internal constructor(
         task: DownloadTask,
         proposedDisplayName: String?,
     ): DownloadStorageTarget {
-        val existingPartial = task.partialPath?.let(::File)
-        if (existingPartial != null && existingPartial.exists()) {
-            return DownloadStorageTarget(
-                destinationUri = null,
-                partialPath = existingPartial.absolutePath,
-                displayName = task.displayName,
-                existingBytes = existingPartial.length().coerceAtLeast(0L),
-            )
-        }
-
         val directory = downloadDirectory()
+        runCatching { directory.mkdirs() }
         val partialDirectory = File(directory, PARTIAL_DIRECTORY)
         runCatching { partialDirectory.mkdirs() }
-        val baseName = DownloadFileNameSanitizer.sanitize(
-            rawName = proposedDisplayName ?: task.displayName,
-            fallbackBase = task.displayName,
-            format = task.format,
-        )
-        val uniqueName = uniqueFileName(directory, baseName)
-        val partial = File(partialDirectory, "${task.id}.part")
-        runCatching { partial.parentFile?.mkdirs() }
-        if (!partial.exists() && !partial.createNewFile()) {
-            throw IOException("Tidak dapat membuat file sementara.")
+
+        val existingPartial = task.partialPath?.let(::File)
+        val partial = if (existingPartial != null && existingPartial.exists()) {
+            existingPartial
+        } else {
+            File(partialDirectory, "${task.id}.part").also { candidate ->
+                runCatching { candidate.parentFile?.mkdirs() }
+                if (!candidate.exists() && !candidate.createNewFile()) {
+                    throw IOException("Tidak dapat membuat file sementara.")
+                }
+            }
         }
+
+        val existingFinal = task.destinationUri
+            ?.let { value -> Uri.parse(value) }
+            ?.let { uri -> fileExporter.resolve(uri) }
+        val finalFile = when {
+            existingFinal != null && existingFinal.exists() && existingFinal.length() == 0L ->
+                existingFinal
+
+            existingFinal != null && existingFinal.exists() -> {
+                runCatching { existingFinal.delete() }
+                reserveLegacyFinal(directory, legacyBaseName(task, proposedDisplayName))
+            }
+
+            else -> reserveLegacyFinal(directory, legacyBaseName(task, proposedDisplayName))
+        }
+        val finalUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            finalFile,
+        )
         return DownloadStorageTarget(
-            destinationUri = null,
+            destinationUri = finalUri.toString(),
             partialPath = partial.absolutePath,
-            displayName = uniqueName,
+            displayName = finalFile.name,
             existingBytes = partial.length().coerceAtLeast(0L),
         )
     }
@@ -292,16 +339,29 @@ class AndroidDownloadStorage internal constructor(
         val partialPath = target.partialPath
             ?: throw IOException("File sementara tidak tersedia.")
         val partial = File(partialPath)
-        if (!partial.exists()) throw IOException("File sementara tidak ditemukan.")
-        val directory = downloadDirectory()
-        runCatching { directory.mkdirs() }
-        val finalFile = uniqueFile(directory, target.displayName)
+        val finalUri = target.destinationUri?.let { value -> Uri.parse(value) }
+            ?: throw IOException("Tujuan unduhan tidak tersedia.")
+        val finalFile = fileExporter.resolve(finalUri)
+            ?: throw IOException("Tujuan unduhan tidak valid.")
+        if (sizeBytes <= 0L) {
+            runCatching { partial.delete() }
+            runCatching { finalFile.delete() }
+            throw IOException("Ukuran file unduhan tidak valid.")
+        }
+        if (!partial.exists()) {
+            if (finalFile.exists() && finalFile.length() == sizeBytes) {
+                return StoredDownload(
+                    contentUri = finalUri.toString(),
+                    displayName = finalFile.name,
+                    sizeBytes = finalFile.length(),
+                )
+            }
+            runCatching { finalFile.delete() }
+            throw IOException("File sementara tidak ditemukan.")
+        }
         try {
-            if (!partial.renameTo(finalFile)) {
-                partial.inputStream().use { input ->
-                    finalFile.outputStream().use { output -> input.copyTo(output) }
-                }
-                runCatching { partial.delete() }
+            partial.inputStream().use { input ->
+                finalFile.outputStream().use { output -> input.copyTo(output) }
             }
         } catch (error: IOException) {
             runCatching { finalFile.delete() }
@@ -312,16 +372,39 @@ class AndroidDownloadStorage internal constructor(
             runCatching { finalFile.delete() }
             throw IOException("Ukuran file unduhan tidak cocok setelah disimpan.")
         }
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            finalFile,
-        )
+        runCatching { partial.delete() }
         return StoredDownload(
-            contentUri = uri.toString(),
+            contentUri = finalUri.toString(),
             displayName = finalFile.name,
             sizeBytes = finalSize,
         )
+    }
+
+    private fun legacyBaseName(
+        task: DownloadTask,
+        proposedDisplayName: String?,
+    ): String = DownloadFileNameSanitizer.sanitize(
+        rawName = proposedDisplayName ?: task.displayName,
+        fallbackBase = task.displayName,
+        format = task.format,
+    )
+
+    private fun reserveLegacyFinal(directory: File, requestedName: String): File {
+        runCatching { directory.mkdirs() }
+        val candidate = File(directory, requestedName)
+        if (candidate.createNewFile()) return candidate
+        val dot = requestedName.lastIndexOf('.')
+        val base = if (dot > 0) requestedName.substring(0, dot) else requestedName
+        val extension = if (dot > 0) requestedName.substring(dot) else ""
+        for (index in 1..MAX_COLLISION_ATTEMPTS) {
+            val numbered = File(directory, "$base ($index)$extension")
+            if (numbered.createNewFile()) return numbered
+        }
+        val fallback = File(directory, "$base-${System.currentTimeMillis()}$extension")
+        if (!fallback.createNewFile()) {
+            throw IOException("Tidak dapat menyiapkan file unduhan.")
+        }
+        return fallback
     }
 
     private fun downloadDirectory(): File {
@@ -330,13 +413,6 @@ class AndroidDownloadStorage internal constructor(
             File(external, DIRECTORY_NAME)
         } else {
             File(context.filesDir, "Download/$DIRECTORY_NAME")
-        }
-    }
-
-    private fun uniqueFileName(directory: File, requestedName: String): String {
-        if (!File(directory, requestedName).exists()) return requestedName
-        return numberedName(requestedName) { candidate ->
-            !File(directory, candidate).exists()
         }
     }
 
@@ -357,19 +433,6 @@ class AndroidDownloadStorage internal constructor(
             if (available(candidate)) return candidate
         }
         return "$base-${System.currentTimeMillis()}$extension"
-    }
-
-    private fun uniqueFile(directory: File, requestedName: String): File {
-        var candidate = File(directory, requestedName)
-        if (!candidate.exists()) return candidate
-        val dot = requestedName.lastIndexOf('.')
-        val base = if (dot > 0) requestedName.substring(0, dot) else requestedName
-        val extension = if (dot > 0) requestedName.substring(dot) else ""
-        for (index in 1..MAX_COLLISION_ATTEMPTS) {
-            candidate = File(directory, "$base ($index)$extension")
-            if (!candidate.exists()) return candidate
-        }
-        return File(directory, "$base-${System.currentTimeMillis()}$extension")
     }
 
     private fun mimeTypeFor(task: DownloadTask): String =

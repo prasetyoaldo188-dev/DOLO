@@ -21,11 +21,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -133,15 +135,149 @@ class DownloadCoordinatorTest {
         assertNotNull(notifier.failedTasks.firstOrNull { it.id == missing.id })
     }
 
+    @Test
+    fun cancelDeletesHistoryAndClearsDestination() = runTest {
+        val task = task("task-cancel", DownloadStatus.DOWNLOADING).copy(
+            destinationUri = "content://download/task-cancel",
+            partialPath = "mem:task-cancel",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val storage = FakeStorage()
+        val scheduler = FakeScheduler()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            storage = storage,
+            scheduler = scheduler,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.cancel(task.id)
+
+        val cancelled = repository.tasks.getValue(task.id)
+        assertEquals(DownloadStatus.CANCELLED, cancelled.status)
+        assertNull(cancelled.destinationUri)
+        assertNull(cancelled.partialPath)
+        assertEquals(0L, cancelled.downloadedBytes)
+        assertEquals("", cancelled.sourceUrl)
+        assertTrue(history.items.isEmpty())
+        assertEquals(1, storage.deletedTargets.size)
+    }
+
+    @Test
+    fun cancelCompletedTaskLeavesHistoryAndArtifact() = runTest {
+        val task = task("task-completed", DownloadStatus.COMPLETED).copy(
+            destinationUri = "content://download/task-completed",
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(listOf(historyItem(task.id)))
+        val storage = FakeStorage()
+        val scheduler = FakeScheduler()
+        val coordinator = coordinator(
+            repository = repository,
+            history = history,
+            storage = storage,
+            scheduler = scheduler,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.cancel(task.id)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(task.id).status)
+        assertEquals(1, history.items.size)
+        assertTrue(storage.deletedTargets.isEmpty())
+        assertTrue(scheduler.cancelled.isEmpty())
+    }
+
+    @Test
+    fun pauseAfterCompletionKeepsCompleted() = runTest {
+        val task = task("task-completed", DownloadStatus.COMPLETED)
+        val repository = FakeTaskRepository(task)
+        val coordinator = coordinator(
+            repository = repository,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.pause(task.id)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(task.id).status)
+    }
+
+    @Test
+    fun pauseThenCancelEndsCancelled() = runTest {
+        val task = task("task-paused", DownloadStatus.DOWNLOADING)
+        val repository = FakeTaskRepository(task)
+        val coordinator = coordinator(
+            repository = repository,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.pause(task.id)
+        assertEquals(DownloadStatus.PAUSED, repository.tasks.getValue(task.id).status)
+
+        coordinator.cancel(task.id)
+        assertEquals(DownloadStatus.CANCELLED, repository.tasks.getValue(task.id).status)
+    }
+
+    @Test
+    fun concurrentPauseAndCancelEndsCancelled() = runTest {
+        val task = task("task-race", DownloadStatus.DOWNLOADING)
+        val repository = FakeTaskRepository(task)
+        val coordinator = coordinator(
+            repository = repository,
+            executor = GatedExecutor(),
+        )
+
+        val pause = launch { coordinator.pause(task.id) }
+        val cancel = launch { coordinator.cancel(task.id) }
+        pause.join()
+        cancel.join()
+
+        assertEquals(DownloadStatus.CANCELLED, repository.tasks.getValue(task.id).status)
+    }
+
+    @Test
+    fun resumeAfterPauseSchedulesOnlyOnce() = runTest {
+        val task = task("task-resume", DownloadStatus.DOWNLOADING)
+        val repository = FakeTaskRepository(task)
+        val scheduler = FakeScheduler()
+        val coordinator = coordinator(
+            repository = repository,
+            scheduler = scheduler,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.pause(task.id)
+        coordinator.resume(task.id)
+        coordinator.resume(task.id)
+
+        assertEquals(DownloadStatus.QUEUED, repository.tasks.getValue(task.id).status)
+        assertEquals(1, scheduler.scheduled.count { it == task.id })
+    }
+
+    private fun historyItem(id: String) = DownloadedMedia(
+        id = id,
+        displayName = "video.mp4",
+        sourceHost = "cdn.example.com",
+        mediaType = MediaType.VIDEO,
+        mimeType = "video/mp4",
+        contentUri = "content://download/$id",
+        sizeBytes = 1_024L,
+        createdAtEpochMillis = 1L,
+    )
+
     private fun coordinator(
         repository: FakeTaskRepository = FakeTaskRepository(),
+        history: FakeHistoryRepository = FakeHistoryRepository(),
+        storage: FakeStorage = FakeStorage(),
         scheduler: FakeScheduler = FakeScheduler(),
         notifier: FakeNotifier = FakeNotifier(),
         executor: DownloadTaskExecutor,
     ) = DownloadCoordinator(
         repository = repository,
-        historyRepository = FakeHistoryRepository(),
-        storage = FakeStorage(),
+        historyRepository = history,
+        storage = storage,
         scheduler = scheduler,
         notifier = notifier,
         executor = executor,
@@ -318,21 +454,39 @@ class DownloadCoordinatorTest {
         }
     }
 
-    private class FakeHistoryRepository : DownloadHistoryRepository {
-        override fun observeAll(): Flow<List<DownloadedMedia>> = flowOf(emptyList())
+    private class FakeHistoryRepository(
+        initialItems: List<DownloadedMedia> = emptyList(),
+    ) : DownloadHistoryRepository {
+        val items = initialItems.toMutableList()
 
-        override suspend fun getById(id: String): DownloadedMedia? = null
+        override fun observeAll(): Flow<List<DownloadedMedia>> = flowOf(items)
 
-        override suspend fun insert(item: DownloadedMedia) = Unit
+        override suspend fun getById(id: String): DownloadedMedia? =
+            items.firstOrNull { it.id == id }
 
-        override suspend fun update(item: DownloadedMedia): Boolean = false
+        override suspend fun insert(item: DownloadedMedia) {
+            items.removeAll { it.id == item.id }
+            items += item
+        }
 
-        override suspend fun delete(id: String): Boolean = false
+        override suspend fun update(item: DownloadedMedia): Boolean {
+            val index = items.indexOfFirst { it.id == item.id }
+            if (index < 0) return false
+            items[index] = item
+            return true
+        }
 
-        override suspend fun clear() = Unit
+        override suspend fun delete(id: String): Boolean =
+            items.removeAll { it.id == id }
+
+        override suspend fun clear() {
+            items.clear()
+        }
     }
 
     private class FakeStorage : DownloadStorage {
+        val deletedTargets = mutableListOf<DownloadStorageTarget>()
+
         override suspend fun availableBytes(): Long = Long.MAX_VALUE
 
         override suspend fun prepare(
@@ -355,6 +509,13 @@ class DownloadCoordinatorTest {
             sizeBytes: Long,
         ): StoredDownload = error("finalize tidak dipakai")
 
-        override suspend fun delete(target: DownloadStorageTarget) = Unit
+        override suspend fun finalizedSize(
+            target: DownloadStorageTarget,
+            expectedSize: Long,
+        ): Long? = null
+
+        override suspend fun delete(target: DownloadStorageTarget) {
+            deletedTargets += target
+        }
     }
 }

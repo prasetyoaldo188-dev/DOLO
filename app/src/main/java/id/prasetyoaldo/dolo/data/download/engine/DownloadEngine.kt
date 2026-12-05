@@ -50,10 +50,6 @@ class DownloadEngine(
     override suspend fun execute(taskId: String) {
         val initial = repository.getById(taskId) ?: return
         if (initial.status != DownloadStatus.QUEUED) return
-        if (initial.sourceUrl.isBlank()) {
-            markFailed(initial, DownloadError.ENCRYPTION_ERROR)
-            return
-        }
 
         val markedDownloading = repository.updateStatus(
             id = taskId,
@@ -66,50 +62,15 @@ class DownloadEngine(
         repository.getById(taskId)?.let(notifier::notifyProgress)
 
         try {
-            val artifact = downloadWithRetry(initial)
-            val completedAt = currentTimeMillis()
-            val destinationSaved = repository.updateDestination(
-                id = taskId,
-                destinationUri = artifact.stored.contentUri,
-                partialPath = null,
-                displayName = artifact.stored.displayName,
-                updatedAtEpochMillis = completedAt,
-            )
-            if (!destinationSaved) {
-                runCatching { storage.delete(storedTarget(artifact.stored)) }
-                throw DownloadFailure(DownloadError.STORAGE_ERROR, "Tujuan unduhan tidak dapat disimpan.")
+            val task = repository.getById(taskId) ?: initial
+            val artifact = finalizedArtifact(task) ?: run {
+                if (task.sourceUrl.isBlank()) {
+                    markFailed(task, DownloadError.ENCRYPTION_ERROR)
+                    return
+                }
+                downloadWithRetry(task)
             }
-            val completedTask = repository.getById(taskId)
-                ?: throw DownloadFailure(DownloadError.INTERRUPTED, "Unduhan tidak ditemukan.")
-            try {
-                saveHistory(completedTask, artifact.stored, completedAt)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Throwable) {
-                runCatching { historyRepository.delete(taskId) }
-                runCatching { storage.delete(storedTarget(artifact.stored)) }
-                throw DownloadFailure(
-                    error = DownloadError.STORAGE_ERROR,
-                    message = "Riwayat unduhan tidak dapat disimpan.",
-                )
-            }
-            val didComplete = repository.complete(
-                id = taskId,
-                destinationUri = artifact.stored.contentUri,
-                displayName = artifact.stored.displayName,
-                sizeBytes = artifact.stored.sizeBytes,
-                contentType = artifact.contentType,
-                etag = artifact.etag,
-                lastModified = artifact.lastModified,
-                completedAtEpochMillis = completedAt,
-            )
-            if (!didComplete) {
-                runCatching { historyRepository.delete(taskId) }
-                runCatching { storage.delete(storedTarget(artifact.stored)) }
-                throw DownloadFailure(DownloadError.STORAGE_ERROR, "Status unduhan tidak tersimpan.")
-            }
-            val completed = repository.getById(taskId) ?: completedTask
-            notifier.notifyCompleted(completed)
+            finishDownload(taskId, artifact)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: DownloadFailure) {
@@ -123,6 +84,137 @@ class DownloadEngine(
             }
             markFailed(initial, mapError(error))
         }
+    }
+
+    private suspend fun finishDownload(
+        taskId: String,
+        artifact: DownloadArtifact,
+    ) {
+        val completedAt = currentTimeMillis()
+        val destinationSaved = repository.updateDestination(
+            id = taskId,
+            destinationUri = artifact.stored.contentUri,
+            partialPath = null,
+            displayName = artifact.stored.displayName,
+            updatedAtEpochMillis = completedAt,
+        )
+        if (!destinationSaved) {
+            runCatching { storage.delete(storedTarget(artifact.stored)) }
+            throw DownloadFailure(DownloadError.STORAGE_ERROR, "Tujuan unduhan tidak dapat disimpan.")
+        }
+        val completedTask = repository.getById(taskId)
+            ?: throw DownloadFailure(DownloadError.INTERRUPTED, "Unduhan tidak ditemukan.")
+        try {
+            saveHistory(completedTask, artifact.stored, completedAt)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            runCatching { historyRepository.delete(taskId) }
+            runCatching { storage.delete(storedTarget(artifact.stored)) }
+            throw DownloadFailure(
+                error = DownloadError.STORAGE_ERROR,
+                message = "Riwayat unduhan tidak dapat disimpan.",
+            )
+        }
+        val didComplete = repository.complete(
+            id = taskId,
+            destinationUri = artifact.stored.contentUri,
+            displayName = artifact.stored.displayName,
+            sizeBytes = artifact.stored.sizeBytes,
+            contentType = artifact.contentType,
+            etag = artifact.etag,
+            lastModified = artifact.lastModified,
+            completedAtEpochMillis = completedAt,
+        )
+        if (!didComplete) {
+            runCatching { historyRepository.delete(taskId) }
+            runCatching { storage.delete(storedTarget(artifact.stored)) }
+            throw DownloadFailure(DownloadError.STORAGE_ERROR, "Status unduhan tidak tersimpan.")
+        }
+        val completed = repository.getById(taskId) ?: completedTask
+        notifier.notifyCompleted(completed)
+    }
+
+    private suspend fun finalizedArtifact(task: DownloadTask): DownloadArtifact? {
+        val target = targetFor(task) ?: return null
+        val expected = task.totalBytes?.takeIf { it > 0L } ?: return null
+        val finalSize = try {
+            storage.finalizedSize(target, expected)
+        } catch (error: IOException) {
+            throw storageFailure(error, "Ukuran file unduhan tidak dapat dibaca.")
+        }
+        if (finalSize != null) {
+            val signatureTarget = target.copy(partialPath = null)
+            val prefix = try {
+                storage.readPrefix(signatureTarget, SIGNATURE_PREFIX_BYTES)
+            } catch (error: IOException) {
+                null
+            }
+            val valid = finalSize == expected &&
+                prefix != null &&
+                signatureValidator.validate(
+                    prefix,
+                    task.format,
+                    task.mediaType,
+                ) == MediaSignatureResult.VALID
+            if (valid) {
+                runCatching { storage.delete(target.copy(destinationUri = null)) }
+                return DownloadArtifact(
+                    stored = StoredDownload(
+                        contentUri = requireNotNull(target.destinationUri),
+                        displayName = task.displayName,
+                        sizeBytes = finalSize,
+                    ),
+                    contentType = task.contentType,
+                    etag = task.etag,
+                    lastModified = task.lastModified,
+                )
+            }
+            runCatching { storage.delete(target) }
+            resetDestination(task)
+            return null
+        }
+        return finalizeReadyArtifact(task, target, expected)
+    }
+
+    private suspend fun finalizeReadyArtifact(
+        task: DownloadTask,
+        target: DownloadStorageTarget,
+        expected: Long,
+    ): DownloadArtifact? {
+        val actual = try {
+            storage.size(target)
+        } catch (error: IOException) {
+            throw storageFailure(error, "File unduhan tidak dapat dibaca.")
+        }
+        if (actual != expected) return null
+        val prefix = try {
+            storage.readPrefix(target, SIGNATURE_PREFIX_BYTES)
+        } catch (error: IOException) {
+            throw storageFailure(error, "File unduhan tidak dapat dibaca.")
+        }
+        if (signatureValidator.validate(prefix, task.format, task.mediaType) != MediaSignatureResult.VALID) {
+            runCatching { storage.delete(target) }
+            resetDestination(task)
+            return null
+        }
+        val stored = try {
+            storage.finalize(
+                target = target,
+                task = task.copy(displayName = target.displayName),
+                sizeBytes = actual,
+            )
+        } catch (error: IOException) {
+            runCatching { storage.delete(target) }
+            resetDestination(task)
+            return null
+        }
+        return DownloadArtifact(
+            stored = stored,
+            contentType = task.contentType,
+            etag = task.etag,
+            lastModified = task.lastModified,
+        )
     }
 
     private suspend fun downloadWithRetry(initial: DownloadTask): DownloadArtifact {
@@ -391,14 +483,17 @@ class DownloadEngine(
         } else {
             null
         }
-        val target = if (offset == 0L) {
-            try {
-                storage.prepare(task, proposedName)
-            } catch (error: IOException) {
-                throw storageFailure(error, "File unduhan tidak dapat dibuat.")
+        val target = try {
+            when {
+                offset == 0L -> storage.prepare(task, proposedName)
+                existingTarget == null -> storage.prepare(task, proposedName)
+                existingTarget.destinationUri == null ->
+                    storage.prepare(task.copy(partialPath = existingTarget.partialPath), proposedName)
+
+                else -> existingTarget
             }
-        } else {
-            existingTarget ?: resetForRestart(task, null, "File sementara hilang.")
+        } catch (error: IOException) {
+            throw storageFailure(error, "File unduhan tidak dapat dibuat.")
         }
 
         val destinationSaved = repository.updateDestination(

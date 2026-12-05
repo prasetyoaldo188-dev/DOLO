@@ -445,6 +445,198 @@ class DownloadEngineTest {
         assertEquals(DownloadStatus.DOWNLOADING, repository.tasks.getValue(taskId).status)
     }
 
+    @Test
+    fun resumesFinalizedArtifactWithoutRedownloading() = runTest {
+        val bytes = mp4Bytes()
+        val repository = FakeTaskRepository(
+            task().copy(
+                status = DownloadStatus.QUEUED,
+                totalBytes = bytes.size.toLong(),
+                downloadedBytes = bytes.size.toLong(),
+                destinationUri = "content://download/$taskId",
+                partialPath = null,
+            ),
+        )
+        val storage = FakeStorage(initialFinalized = mapOf(taskId to bytes))
+        val history = FakeHistoryRepository()
+        val transport = FailingTransport()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, ByteArray(0), "video/mp4"),
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        val task = repository.tasks.getValue(taskId)
+        assertEquals(DownloadStatus.COMPLETED, task.status)
+        assertEquals(1, history.items.size)
+        assertEquals(0, transport.callCount)
+        assertEquals(0, storage.finalizeCount)
+    }
+
+    @Test
+    fun cancellationAfterFinalizeIsRecoveredOnNextRun() = runTest {
+        val bytes = mp4Bytes()
+        val repository = FakeTaskRepository(task())
+        repository.cancelOnFinalDestinationUpdate = true
+        val storage = FakeStorage()
+        val history = FakeHistoryRepository()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, bytes, "video/mp4"),
+        )
+
+        val error = runCatching { engine.execute(taskId) }.exceptionOrNull()
+
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(DownloadStatus.DOWNLOADING, repository.tasks.getValue(taskId).status)
+        assertTrue(storage.finalized.containsKey(taskId))
+        assertEquals(1, storage.finalizeCount)
+
+        repository.cancelOnFinalDestinationUpdate = false
+        val transport = FailingTransport()
+        val resumed = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, ByteArray(0), "video/mp4"),
+            transport = transport,
+        )
+
+        resumed.execute(taskId)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(taskId).status)
+        assertEquals(1, history.items.size)
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
+    fun cancellationAfterHistoryInsertDoesNotDuplicateHistoryOnResume() = runTest {
+        val bytes = mp4Bytes()
+        val repository = FakeTaskRepository(task())
+        repository.cancelOnComplete = true
+        val storage = FakeStorage()
+        val history = FakeHistoryRepository()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, bytes, "video/mp4"),
+        )
+
+        val error = runCatching { engine.execute(taskId) }.exceptionOrNull()
+
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(DownloadStatus.DOWNLOADING, repository.tasks.getValue(taskId).status)
+        assertEquals(1, history.items.size)
+
+        repository.cancelOnComplete = false
+        val transport = FailingTransport()
+        val resumed = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = response(200, ByteArray(0), "video/mp4"),
+            transport = transport,
+        )
+
+        resumed.execute(taskId)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(taskId).status)
+        assertEquals(1, history.items.size)
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
+    fun corruptFinalizedArtifactIsRemovedAndRedownloaded() = runTest {
+        val bytes = mp4Bytes()
+        val repository = FakeTaskRepository(
+            task().copy(
+                status = DownloadStatus.QUEUED,
+                totalBytes = bytes.size.toLong(),
+                downloadedBytes = bytes.size.toLong(),
+                destinationUri = "content://download/$taskId",
+                partialPath = null,
+            ),
+        )
+        val storage = FakeStorage(initialFinalized = mapOf(taskId to ByteArray(8)))
+        val history = FakeHistoryRepository()
+        val transport = FakeTransport(response(200, bytes, "video/mp4"))
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = history,
+            response = transport.response,
+            transport = transport,
+        )
+
+        engine.execute(taskId)
+
+        assertEquals(DownloadStatus.COMPLETED, repository.tasks.getValue(taskId).status)
+        assertEquals(bytes.size.toLong(), repository.tasks.getValue(taskId).downloadedBytes)
+        assertEquals(1, transport.callCount)
+        assertEquals(1, history.items.size)
+    }
+
+    @Test
+    fun unknownLengthPartialIsNotFinalizedPrematurely() = runTest {
+        val partial = mp4Bytes(32)
+        val repository = FakeTaskRepository(
+            task().copy(
+                status = DownloadStatus.QUEUED,
+                totalBytes = null,
+                downloadedBytes = partial.size.toLong(),
+                destinationUri = "content://download/$taskId",
+                partialPath = "mem:$taskId",
+            ),
+        )
+        val storage = FakeStorage(initialFiles = mapOf(taskId to partial))
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, ByteArray(0), "video/mp4"),
+            transport = ThrowingTransport(
+                DownloadFailure(DownloadError.EXPIRED_LINK, "tautan kedaluwarsa"),
+            ),
+        )
+
+        engine.execute(taskId)
+
+        assertEquals(
+            DownloadStatus.NEEDS_USER_ACTION,
+            repository.tasks.getValue(taskId).status,
+        )
+        assertEquals(0, storage.finalizeCount)
+    }
+
+    @Test
+    fun cancellationBeforeFinalizeLeavesNoFinalArtifact() = runTest {
+        val repository = FakeTaskRepository(task())
+        val storage = FakeStorage()
+        val engine = engine(
+            repository = repository,
+            storage = storage,
+            history = FakeHistoryRepository(),
+            response = response(200, ByteArray(0), "video/mp4"),
+            transport = ThrowingTransport(
+                kotlinx.coroutines.CancellationException("dibatalkan"),
+            ),
+        )
+
+        val error = runCatching { engine.execute(taskId) }.exceptionOrNull()
+
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(DownloadStatus.DOWNLOADING, repository.tasks.getValue(taskId).status)
+        assertTrue(storage.finalized.isEmpty())
+        assertEquals(0, storage.finalizeCount)
+    }
+
     private fun existingHistoryItem() = DownloadedMedia(
         id = taskId,
         displayName = "lama.mp4",
@@ -580,6 +772,29 @@ class DownloadEngineTest {
         }
     }
 
+    private class FailingTransport : DownloadHttpTransport {
+        var callCount = 0
+
+        override suspend fun execute(
+            url: okhttp3.HttpUrl,
+            rangeStart: Long?,
+            userAgent: String,
+        ): DownloadHttpResponse {
+            callCount += 1
+            error("Unduhan tidak boleh dijalankan ulang.")
+        }
+    }
+
+    private class ThrowingTransport(
+        private val error: Throwable,
+    ) : DownloadHttpTransport {
+        override suspend fun execute(
+            url: okhttp3.HttpUrl,
+            rangeStart: Long?,
+            userAgent: String,
+        ): DownloadHttpResponse = throw error
+    }
+
     private class FakeNotifier : DownloadNotifier {
         override fun notifyProgress(task: DownloadTask) = Unit
 
@@ -593,19 +808,25 @@ class DownloadEngineTest {
     private class FakeStorage(
         private val available: Long = Long.MAX_VALUE,
         initialFiles: Map<String, ByteArray> = emptyMap(),
+        initialFinalized: Map<String, ByteArray> = emptyMap(),
         private val prepareError: IOException? = null,
         private val availableError: IOException? = null,
         private val availableSequence: List<Long>? = null,
         private val writeError: IOException? = null,
     ) : DownloadStorage {
         val files = mutableMapOf<String, ByteArrayOutputStream>()
+        val finalized = mutableMapOf<String, ByteArrayOutputStream>()
         var prepareCount = 0
+        var finalizeCount = 0
         var deletedTargets = 0
         private var availableIndex = 0
 
         init {
             initialFiles.forEach { (id, bytes) ->
                 files[id] = ByteArrayOutputStream().apply { write(bytes) }
+            }
+            initialFinalized.forEach { (id, bytes) ->
+                finalized[id] = ByteArrayOutputStream().apply { write(bytes) }
             }
         }
 
@@ -628,7 +849,7 @@ class DownloadEngineTest {
             prepareError?.let { throw it }
             files.putIfAbsent(task.id, ByteArrayOutputStream())
             return DownloadStorageTarget(
-                destinationUri = null,
+                destinationUri = "content://download/${task.id}",
                 partialPath = "mem:${task.id}",
                 displayName = proposedDisplayName ?: task.displayName,
                 existingBytes = 0L,
@@ -648,38 +869,70 @@ class DownloadEngineTest {
         }
 
         override suspend fun readPrefix(target: DownloadStorageTarget, maxBytes: Int): ByteArray {
-            val bytes = files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
-                .toByteArray()
+            val bytes = bytesFor(target)
             return bytes.copyOf(minOf(maxBytes, bytes.size))
         }
 
         override suspend fun size(target: DownloadStorageTarget): Long =
-            files.getValue(requireNotNull(target.partialPath).removePrefix("mem:"))
-                .size()
-                .toLong()
+            bytesFor(target).size.toLong()
 
         override suspend fun finalize(
             target: DownloadStorageTarget,
             task: DownloadTask,
             sizeBytes: Long,
         ): StoredDownload {
-            files.remove(requireNotNull(target.partialPath).removePrefix("mem:"))
+            finalizeCount += 1
+            val bytes = files.remove(requireNotNull(target.partialPath).removePrefix("mem:"))
+                ?.toByteArray()
+                ?: ByteArray(0)
+            finalized[task.id] = ByteArrayOutputStream().apply { write(bytes) }
             return StoredDownload(
                 contentUri = "content://download/${task.id}",
                 displayName = target.displayName,
-                sizeBytes = sizeBytes,
+                sizeBytes = bytes.size.toLong(),
             )
+        }
+
+        override suspend fun finalizedSize(
+            target: DownloadStorageTarget,
+            expectedSize: Long,
+        ): Long? {
+            val id = destinationKey(target) ?: return null
+            return finalized[id]?.size()?.toLong()?.takeIf { it > 0L }
         }
 
         override suspend fun delete(target: DownloadStorageTarget) {
             deletedTargets += 1
-            target.partialPath?.removePrefix("mem:")?.let(files::remove)
-            target.destinationUri?.removePrefix("content://download/")?.let(files::remove)
+            target.partialPath
+                ?.takeIf { it.startsWith("mem:") }
+                ?.removePrefix("mem:")
+                ?.let(files::remove)
+            destinationKey(target)?.let { key ->
+                files.remove(key)
+                finalized.remove(key)
+            }
         }
+
+        private fun bytesFor(target: DownloadStorageTarget): ByteArray {
+            val partialKey = target.partialPath
+                ?.takeIf { it.startsWith("mem:") }
+                ?.removePrefix("mem:")
+            val key = partialKey ?: destinationKey(target)
+                ?: error("Tujuan penyimpanan tidak tersedia.")
+            return files[key]?.toByteArray() ?: finalized[key]?.toByteArray()
+                ?: error("File tidak ditemukan: $key")
+        }
+
+        private fun destinationKey(target: DownloadStorageTarget): String? =
+            target.destinationUri
+                ?.takeIf { it.startsWith("content://download/") }
+                ?.removePrefix("content://download/")
     }
 
     private class FakeTaskRepository(initial: DownloadTask) : DownloadTaskRepository {
         val tasks = linkedMapOf(initial.id to initial)
+        var cancelOnFinalDestinationUpdate = false
+        var cancelOnComplete = false
 
         override fun observeAll(): Flow<List<DownloadTask>> = flowOf(tasks.values.toList())
 
@@ -734,13 +987,18 @@ class DownloadEngineTest {
             partialPath: String?,
             displayName: String,
             updatedAtEpochMillis: Long,
-        ): Boolean = update(id) {
-            it.copy(
-                destinationUri = destinationUri,
-                partialPath = partialPath,
-                displayName = displayName,
-                updatedAtEpochMillis = updatedAtEpochMillis,
-            )
+        ): Boolean {
+            if (cancelOnFinalDestinationUpdate && partialPath == null) {
+                throw kotlinx.coroutines.CancellationException("dibatalkan setelah finalisasi")
+            }
+            return update(id) {
+                it.copy(
+                    destinationUri = destinationUri,
+                    partialPath = partialPath,
+                    displayName = displayName,
+                    updatedAtEpochMillis = updatedAtEpochMillis,
+                )
+            }
         }
 
         override suspend fun complete(
@@ -753,6 +1011,9 @@ class DownloadEngineTest {
             lastModified: String?,
             completedAtEpochMillis: Long,
         ): Boolean {
+            if (cancelOnComplete) {
+                throw kotlinx.coroutines.CancellationException("dibatalkan sebelum selesai")
+            }
             val current = tasks[id] ?: return false
             if (!DownloadStateMachine.canTransition(current.status, DownloadStatus.COMPLETED)) {
                 return false
