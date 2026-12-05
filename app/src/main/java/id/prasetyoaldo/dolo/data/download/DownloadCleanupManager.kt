@@ -2,6 +2,7 @@ package id.prasetyoaldo.dolo.data.download
 
 import id.prasetyoaldo.dolo.data.download.storage.DownloadStorage
 import id.prasetyoaldo.dolo.data.download.storage.DownloadStorageTarget
+import id.prasetyoaldo.dolo.domain.model.DownloadStatus
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
@@ -88,6 +89,10 @@ class DownloadCleanupManager(
     }
 
     private suspend fun processEntry(entry: DownloadCleanupEntry): Boolean = try {
+        val task = repository.getById(entry.taskId)
+        if (task != null && isSuperseded(entry, task)) {
+            return cleanupRepository.delete(entry.taskId)
+        }
         val target = DownloadStorageTarget(
             destinationUri = entry.destinationUri,
             partialPath = entry.partialPath,
@@ -106,6 +111,15 @@ class DownloadCleanupManager(
         throw cancellation
     } catch (error: Exception) {
         false
+    }
+
+    private fun isSuperseded(entry: DownloadCleanupEntry, task: DownloadTask): Boolean {
+        val targetChanged = task.destinationUri != entry.destinationUri ||
+            task.partialPath != entry.partialPath
+        if (task.status == DownloadStatus.COMPLETED) {
+            return targetChanged || !entry.deleteTask
+        }
+        return targetChanged && (task.destinationUri != null || task.partialPath != null)
     }
 
     private suspend fun deleteHistory(taskId: String): Boolean = try {

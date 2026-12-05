@@ -162,6 +162,35 @@ class DownloadCleanupManagerTest {
     }
 
     @Test
+    fun staleCleanupDoesNotDeleteCompletedRetry() = runTest {
+        val task = task(destinationUri = "content://download/new").copy(
+            status = DownloadStatus.COMPLETED,
+            partialPath = null,
+            downloadedBytes = 1_024L,
+        )
+        val repository = FakeTaskRepository(task)
+        val history = FakeHistoryRepository(historyItem())
+        val storage = FakeStorage()
+        val cleanup = FakeCleanupRepository(
+            cleanupEntry(destinationUri = "content://download/old", deleteTask = false),
+        )
+        val manager = manager(
+            repository = repository,
+            history = history,
+            storage = storage,
+            cleanup = cleanup,
+        )
+
+        assertTrue(manager.processAll())
+        assertEquals("content://download/new", repository.tasks.getValue(TASK_ID).destinationUri)
+        assertNull(repository.tasks.getValue(TASK_ID).partialPath)
+        assertEquals(1_024L, repository.tasks.getValue(TASK_ID).downloadedBytes)
+        assertEquals(1, history.items.size)
+        assertTrue(cleanup.entries.isEmpty())
+        assertTrue(storage.deletedTargets.isEmpty())
+    }
+
+    @Test
     fun pendingCleanupCompletesAfterEarlierFailure() = runTest {
         val task = task(destinationUri = "content://download/$TASK_ID")
         val repository = FakeTaskRepository(task)

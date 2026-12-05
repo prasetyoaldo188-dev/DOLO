@@ -148,6 +148,12 @@ class DownloadCoordinator(
                 repository.getById(taskId)?.let(notifier::notifyFailed)
                 return@withTaskLock
             }
+            val cleanupCleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(taskId)
+            }
+            if (!cleanupCleared) {
+                throw IOException("Pembersihan unduhan sebelumnya belum selesai.")
+            }
             repository.updateStatus(
                 id = taskId,
                 status = DownloadStatus.QUEUED,
@@ -171,6 +177,12 @@ class DownloadCoordinator(
             val latest = repository.getById(taskId) ?: return@withTaskLock
             if (!latest.status.canRetry) return@withTaskLock
             if (latest.sourceUrl.isBlank()) return@withTaskLock
+            val cleanupCleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(taskId)
+            }
+            if (!cleanupCleared) {
+                throw IOException("Pembersihan unduhan sebelumnya belum selesai.")
+            }
             repository.updateStatus(
                 id = taskId,
                 status = DownloadStatus.QUEUED,
@@ -264,6 +276,10 @@ class DownloadCoordinator(
         val interrupted = repository.recoverInterrupted(currentTimeMillis())
         interrupted.forEach { task ->
             if (activeJob(task.id)?.isActive == true) return@forEach
+            val cleanupCleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(task.id)
+            }
+            if (!cleanupCleared) return@forEach
             if (task.sourceUrl.isBlank()) {
                 repository.updateStatus(
                     id = task.id,

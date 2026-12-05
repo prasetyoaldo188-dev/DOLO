@@ -711,7 +711,7 @@ class DownloadEngine(
         val manager = cleanup ?: return false
         val owner = task ?: return false
         return withContext(NonCancellable) {
-            try {
+            val queued = try {
                 manager.enqueue(
                     task = owner.copy(
                         destinationUri = target.destinationUri,
@@ -720,6 +720,14 @@ class DownloadEngine(
                     deleteTask = false,
                     clearSourceUrl = false,
                 )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                false
+            }
+            if (!queued) return@withContext false
+            try {
+                manager.process(owner.id)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {

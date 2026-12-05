@@ -576,6 +576,58 @@ class DownloadCoordinatorTest {
     }
 
     @Test
+    fun retryIsBlockedWhileCleanupIsStillPending() = runTest {
+        val task = task("task-retry", DownloadStatus.FAILED).copy(
+            destinationUri = "content://download/task-retry",
+        )
+        val repository = FakeTaskRepository(task)
+        val scheduler = FakeScheduler()
+        val storage = FakeStorage(deleteSucceeds = false)
+        val cleanup = FakeCleanupRepository()
+        cleanup.entries[task.id] = cleanupEntry(task.id, task.destinationUri)
+        val coordinator = coordinator(
+            repository = repository,
+            storage = storage,
+            scheduler = scheduler,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        val error = runCatching { coordinator.retry(task.id) }.exceptionOrNull()
+        assertTrue(error is IOException)
+
+        assertEquals(DownloadStatus.FAILED, repository.tasks.getValue(task.id).status)
+        assertEquals(1, cleanup.entries.size)
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
+    @Test
+    fun recoveryDoesNotRequeueAnInterruptedTaskWhileCleanupIsPending() = runTest {
+        val task = task("task-interrupted", DownloadStatus.DOWNLOADING).copy(
+            destinationUri = "content://download/task-interrupted",
+        )
+        val repository = FakeTaskRepository(task)
+        repository.interrupted = listOf(task)
+        val scheduler = FakeScheduler()
+        val storage = FakeStorage(deleteSucceeds = false)
+        val cleanup = FakeCleanupRepository()
+        cleanup.entries[task.id] = cleanupEntry(task.id, task.destinationUri)
+        val coordinator = coordinator(
+            repository = repository,
+            storage = storage,
+            scheduler = scheduler,
+            cleanup = cleanup,
+            executor = GatedExecutor(),
+        )
+
+        coordinator.recoverInterrupted()
+
+        assertEquals(DownloadStatus.DOWNLOADING, repository.tasks.getValue(task.id).status)
+        assertEquals(1, cleanup.entries.size)
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
+    @Test
     fun cleanupRecoveryIsIdempotent() = runTest {
         val task = task("task-cancel", DownloadStatus.DOWNLOADING).copy(
             destinationUri = "content://download/task-cancel",
@@ -600,6 +652,17 @@ class DownloadCoordinatorTest {
         assertTrue(history.items.isEmpty())
         assertTrue(cleanup.entries.isEmpty())
     }
+
+    private fun cleanupEntry(taskId: String, destinationUri: String?) = DownloadCleanupEntry(
+        taskId = taskId,
+        destinationUri = destinationUri,
+        partialPath = null,
+        deleteHistory = true,
+        deleteTask = false,
+        clearSourceUrl = true,
+        createdAtEpochMillis = 1L,
+        updatedAtEpochMillis = 2L,
+    )
 
     private fun historyItem(id: String) = DownloadedMedia(
         id = id,
