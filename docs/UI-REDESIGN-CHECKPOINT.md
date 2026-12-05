@@ -2,8 +2,8 @@
 
 Date: 2026-12-05
 Branch: `feature/ssstik-provider-integration`
-HEAD: `1b1ed4e docs(tiktok): record SSSTik no-go decision and feasibility audit`
-Working tree: uncommitted redesign changes (tracked modifications + new theme/drawable files)
+Last code commit verified by CI: `4d08923 fix(files): resolve configuration-aware share title lint error`
+Working tree: clean; redesign and fixes pushed to `origin/feature/ssstik-provider-integration`
 
 ## Objective
 
@@ -38,23 +38,28 @@ Premium Vibrant redesign for MediaRo: electric violet identity, cyan/coral accen
   - `MainActivityTest.kt` updated for automatic extraction and removed metadata button expectation.
   - `MediaRoMediaCandidatesSectionTest.kt` remains compatible with the redesigned section.
 
-## In Progress
+## CI Validation
 
-- Final static review of Compose compile risks and accessibility details.
-- One real compile-risk issue was found and fixed: nullable `MediaExtractionResult` smart-cast in `MediaRoScraperResultCard`.
+- GitHub Actions Android CI run `47549444308` succeeded on `4d08923`.
+- CI steps passed: unit tests, instrumented-test compilation, Room schema export/upload, lint, debug APK build, APK identity verification, and APK upload.
+- Debug APK artifact `mediaro-debug-apk` was downloaded successfully.
+- CI-found issues fixed: missing `DrawableRes` import, invalid `@Preview(dark = true)` parameter, and `LocalContext.getString` lint error in the share flow.
 - Contrast and touch targets were tightened for hero pills, on-brand connectivity, filter chips, and candidate download buttons.
 
 ## Not Completed / Blocked
 
-- Gradle compile, unit tests, lint, instrumented tests, and APK build are blocked because the environment has no Android SDK.
-- Last build attempt:
-  - Command: `./gradlew :app:compileDebugKotlin --offline -q`
-  - Result: `SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at '.../MediaRo/local.properties'.`
-- No visual emulator verification has been performed.
+- Local Gradle compile/test/lint remains blocked because the environment has no Android SDK.
+- Visual verification is blocked: no emulator or device with screenshot access is available.
+  - Termux `screencap` fails with `Failed to take take screenshot. Capturing failed.`
+  - Local `pm install` is blocked by MIUI/XSpace permission checks.
+  - A temporary GitHub Actions emulator workflow could not boot: the runner has no KVM, and the emulator rejects software CPU emulation (`-accel off`). The temporary workflow/branch was removed.
+- Instrumented tests were compiled by CI but not executed, because no emulator was available.
 - Dead string cleanup is done for the metadata-stage remnants; some unused non-metadata strings may still produce lint warnings.
 
 ## Verification Performed
 
+- GitHub Actions Android CI: success (`47549444308`), including build, unit tests, lint, instrumented-test compilation, and APK identity check.
+- CI APK artifact downloaded and inspected as a valid debug APK.
 - `git diff --check`: clean.
 - `strings.xml` parsed as valid XML; no duplicate string names.
 - All `R.string.*` and `R.drawable.*` references in Kotlin sources resolve to existing resources.
@@ -84,7 +89,7 @@ Tracked modifications:
 - `app/src/main/res/values/colors.xml`
 - `app/src/main/res/values/strings.xml`
 
-Untracked additions:
+Added files:
 - `app/src/main/java/id/my/mediaro/ui/theme/Spacing.kt`
 - `app/src/main/res/drawable/ic_close.xml`
 - `app/src/main/res/drawable/ic_dark_mode.xml`
@@ -94,18 +99,13 @@ Untracked additions:
 - `app/src/main/res/drawable/ic_share.xml`
 - `app/src/main/res/drawable/ic_sort.xml`
 - `app/src/main/res/drawable/ic_system_mode.xml`
+- `docs/UI-REDESIGN-CHECKPOINT.md`
 
 ## Next Steps
 
-1. Provide an Android SDK (`ANDROID_HOME` or `local.properties` `sdk.dir`) and run:
-   - `./gradlew testDebugUnitTest`
-   - `./gradlew assembleDebugAndroidTest`
-   - `./gradlew lintDebug`
-   - `./gradlew assembleDebug`
-2. Fix any compiler/lint findings.
-3. Run instrumented tests, especially `MainActivityTest` and `MediaRoMediaCandidatesSectionTest`.
-4. Visually verify Beranda, Unduhan, File Saya, Pengaturan, bottom navigation, dialogs, loading, empty, and error states in light and dark modes.
-5. Recheck all diffs before committing.
+1. Run instrumented tests on a device or emulator, especially `MainActivityTest` and `MediaRoMediaCandidatesSectionTest`.
+2. Visually verify Beranda, Unduhan, File Saya, Pengaturan, bottom navigation, dialogs, loading, empty, and error states in light and dark modes on a device or emulator with screenshot access.
+3. Recheck all diffs before any merge.
 
 ## Integrity Notes
 
