@@ -11,6 +11,7 @@ import id.prasetyoaldo.dolo.domain.model.MediaType
 import java.util.UUID
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -75,6 +76,97 @@ class DoloDatabaseTest {
             assertEquals(null, task?.dedupKey)
         } finally {
             context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migratesVersionThreeToFourAndPreservesDataAndCleanupTable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "dolo-migration-v3-${UUID.randomUUID()}.db"
+        val databaseFile = context.getDatabasePath(databaseName)
+        databaseFile.parentFile?.mkdirs()
+
+        try {
+            createVersionThreeDatabase(databaseFile)
+
+            val database = Room.databaseBuilder(context, DoloDatabase::class.java, databaseName)
+                .addMigrations(
+                    DoloDatabase.MIGRATION_1_2,
+                    DoloDatabase.MIGRATION_2_3,
+                    DoloDatabase.MIGRATION_3_4,
+                )
+                .build()
+            val result = kotlinx.coroutines.runBlocking {
+                val task = database.downloadTaskDao().getById("legacy-running")
+                val history = database.downloadHistoryDao().getById("history-v3")
+                database.downloadCleanupDao().upsert(
+                    DownloadCleanupEntity(
+                        taskId = "task-cleanup",
+                        destinationUri = "content://download/task-cleanup",
+                        partialPath = "/data/partial.part",
+                        deleteHistory = true,
+                        deleteTask = false,
+                        clearSourceUrl = true,
+                        createdAtEpochMillis = 10L,
+                        updatedAtEpochMillis = 20L,
+                    ),
+                )
+                Triple(task, history, database.downloadCleanupDao().getAll())
+            }
+            database.close()
+
+            assertNotNull(result.first)
+            assertEquals("legacy-running", result.first?.id)
+            assertNotNull(result.second)
+            assertEquals("Riwayat v3", result.second?.displayName)
+            assertEquals(1, result.third.size)
+            assertEquals("task-cleanup", result.third.single().taskId)
+            assertEquals(
+                "content://download/task-cleanup",
+                result.third.single().destinationUri,
+            )
+            assertEquals("/data/partial.part", result.third.single().partialPath)
+            assertEquals(true, result.third.single().deleteHistory)
+            assertEquals(false, result.third.single().deleteTask)
+            assertEquals(true, result.third.single().clearSourceUrl)
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    private fun createVersionThreeDatabase(file: java.io.File) {
+        createVersionTwoDatabase(file)
+        SQLiteDatabase.openDatabase(
+            file.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE,
+        ).use { database ->
+            database.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `dedupKey` TEXT")
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_download_tasks_dedupKey` " +
+                    "ON `download_tasks` (`dedupKey`)",
+            )
+            database.execSQL(
+                "UPDATE `download_tasks` SET `status` = 'DOWNLOADING' " +
+                    "WHERE `status` = 'RUNNING'",
+            )
+            database.execSQL(
+                "INSERT INTO `download_history` (" +
+                    "id, displayName, sourceHost, mediaType, mimeType, contentUri, " +
+                    "sizeBytes, createdAtEpochMillis" +
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                arrayOf<Any?>(
+                    "history-v3",
+                    "Riwayat v3",
+                    "example.com",
+                    "AUDIO",
+                    "audio/mpeg",
+                    "content://media/audio/3",
+                    4_096L,
+                    3L,
+                ),
+            )
+            database.version = 3
         }
     }
 
