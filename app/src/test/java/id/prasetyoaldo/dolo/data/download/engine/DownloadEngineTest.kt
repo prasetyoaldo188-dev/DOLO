@@ -624,7 +624,10 @@ class DownloadEngineTest {
                 destinationUri = "content://download/$taskId",
             ),
         )
-        val storage = FakeStorage(deleteSucceeds = false)
+        val storage = FakeStorage(
+            initialFiles = mapOf(taskId to ByteArray(0)),
+            deleteSucceeds = false,
+        )
         val engine = engine(
             repository = repository,
             storage = storage,

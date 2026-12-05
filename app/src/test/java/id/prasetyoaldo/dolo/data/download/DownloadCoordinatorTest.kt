@@ -19,6 +19,7 @@ import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
 import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -628,6 +629,7 @@ class DownloadCoordinatorTest {
         executor = executor,
         cleanupRepository = cleanup,
         currentTimeMillis = { 1_000L },
+        cleanupDispatcher = Dispatchers.Unconfined,
     )
 
     private fun task(id: String, status: DownloadStatus) = DownloadTask(

@@ -12,6 +12,7 @@ import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class DownloadCoordinator(
     private val executor: DownloadTaskExecutor,
     cleanupRepository: DownloadCleanupRepository,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val cleanupDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val taskLocks = ConcurrentHashMap<String, Mutex>()
@@ -212,7 +214,7 @@ class DownloadCoordinator(
             }
             runCatching { repository.clearSourceUrl(taskId, currentTimeMillis()) }
             notifier.cancel(taskId)
-            val cleared = withContext(NonCancellable + Dispatchers.IO) {
+            val cleared = withContext(NonCancellable + cleanupDispatcher) {
                 cleanup.process(taskId)
             }
             if (!cleared) {
@@ -237,7 +239,7 @@ class DownloadCoordinator(
                     throw IOException("Pembersihan unduhan belum dapat disimpan.")
                 }
             }
-            val cleared = withContext(NonCancellable + Dispatchers.IO) {
+            val cleared = withContext(NonCancellable + cleanupDispatcher) {
                 cleanup.process(taskId)
             }
             if (!cleared) {
@@ -248,13 +250,13 @@ class DownloadCoordinator(
     }
 
     suspend fun recoverInterrupted() {
-        withContext(NonCancellable + Dispatchers.IO) {
+        withContext(NonCancellable + cleanupDispatcher) {
             cleanup.processAll()
         }
         repository.getCancelledWithArtifacts().forEach { task ->
             val queued = cleanup.enqueueIfAbsent(task = task, clearSourceUrl = true)
             if (queued) {
-                withContext(NonCancellable + Dispatchers.IO) {
+                withContext(NonCancellable + cleanupDispatcher) {
                     cleanup.process(task.id)
                 }
             }
