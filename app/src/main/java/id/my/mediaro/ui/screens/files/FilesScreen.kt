@@ -1,10 +1,14 @@
 package id.my.mediaro.ui.screens.files
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,10 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,9 +56,9 @@ import id.my.mediaro.ui.components.MediaRoEmptyState
 import id.my.mediaro.ui.components.MediaRoFilterChip
 import id.my.mediaro.ui.components.MediaRoFilterRow
 import id.my.mediaro.ui.components.MediaRoIconTile
-import id.my.mediaro.ui.components.MediaRoInfoRow
 import id.my.mediaro.ui.components.MediaRoScreen
 import id.my.mediaro.ui.components.MediaRoStatusTag
+import id.my.mediaro.ui.theme.MediaRoSpacing
 import id.my.mediaro.ui.theme.MediaRoTheme
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +70,12 @@ private enum class FileFilter(@StringRes val labelRes: Int) {
     VIDEO(R.string.files_filter_video),
     AUDIO(R.string.files_filter_audio),
     IMAGE(R.string.files_filter_image),
+}
+
+private enum class FileSort(@StringRes val labelRes: Int) {
+    NEWEST(R.string.files_sort_newest),
+    OLDEST(R.string.files_sort_oldest),
+    NAME(R.string.files_sort_name),
 }
 
 @Composable
@@ -93,6 +110,21 @@ fun FilesScreen(
                     Toast.LENGTH_SHORT,
                 ).show()
             }
+        }
+    }
+
+    fun shareFile(media: DownloadedMedia) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = media.mimeType?.takeIf { it.isNotBlank() } ?: "*/*"
+            putExtra(Intent.EXTRA_STREAM, Uri.parse(media.contentUri))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.files_share_chooser)))
+        } catch (error: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.files_share_failed, Toast.LENGTH_SHORT).show()
+        } catch (error: SecurityException) {
+            Toast.makeText(context, R.string.files_share_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -136,6 +168,7 @@ fun FilesScreen(
         files = files,
         onOpenHome = onOpenHome,
         onOpenFile = onOpenFile,
+        onShare = ::shareFile,
         onExport = { media ->
             exportTarget = media
             exportLauncher.launch(media.displayName)
@@ -150,25 +183,37 @@ private fun FilesScreenContent(
     files: List<DownloadedMedia>,
     onOpenHome: () -> Unit,
     onOpenFile: (DownloadedMedia) -> Unit,
+    onShare: (DownloadedMedia) -> Unit,
     onExport: (DownloadedMedia) -> Unit,
     onDelete: (DownloadedMedia) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var filterName by rememberSaveable { mutableStateOf(FileFilter.ALL.name) }
+    var sortName by rememberSaveable { mutableStateOf(FileSort.NEWEST.name) }
+    var query by rememberSaveable { mutableStateOf("") }
     val filter = FileFilter.entries.firstOrNull { it.name == filterName }
         ?: FileFilter.ALL
-    val filtered = files.filter { media -> filter.matches(media.mediaType) }
+    val sort = FileSort.entries.firstOrNull { it.name == sortName }
+        ?: FileSort.NEWEST
+    val filtered = files
+        .filter { media -> filter.matches(media.mediaType) && media.matches(query) }
+        .sortedWith(sort.comparator())
     val emptyTitle = when (filter) {
         FileFilter.ALL -> R.string.files_empty_all_title
         FileFilter.VIDEO -> R.string.files_empty_video_title
         FileFilter.AUDIO -> R.string.files_empty_audio_title
         FileFilter.IMAGE -> R.string.files_empty_image_title
     }
-    val emptyDescription = when (filter) {
-        FileFilter.ALL -> R.string.files_empty_all_body
-        FileFilter.VIDEO -> R.string.files_empty_video_body
-        FileFilter.AUDIO -> R.string.files_empty_audio_body
-        FileFilter.IMAGE -> R.string.files_empty_image_body
+    val emptyDescription = when {
+        query.isNotBlank() -> stringResource(R.string.files_empty_search_body)
+        else -> stringResource(
+            when (filter) {
+                FileFilter.ALL -> R.string.files_empty_all_body
+                FileFilter.VIDEO -> R.string.files_empty_video_body
+                FileFilter.AUDIO -> R.string.files_empty_audio_body
+                FileFilter.IMAGE -> R.string.files_empty_image_body
+            },
+        )
     }
     val emptyIcon = when (filter) {
         FileFilter.ALL -> R.drawable.ic_folder
@@ -184,14 +229,55 @@ private fun FilesScreenContent(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xxs))
         Text(
             text = stringResource(R.string.files_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.lg))
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { value -> query = value },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("files-search-input"),
+                placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                    )
+                },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = stringResource(R.string.files_search_clear),
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = ImeAction.Search,
+                ),
+            )
+            Spacer(modifier = Modifier.width(MediaRoSpacing.xs))
+            FileSortMenu(
+                sort = sort,
+                onSortChange = { sortName = it.name },
+            )
+        }
+
+        Spacer(modifier = Modifier.size(MediaRoSpacing.md))
         MediaRoFilterRow {
             FileFilter.entries.forEach { item ->
                 MediaRoFilterChip(
@@ -202,49 +288,83 @@ private fun FilesScreenContent(
             }
         }
 
-        Spacer(modifier = Modifier.size(16.dp))
-        MediaRoCard {
-            MediaRoInfoRow(
-                iconRes = R.drawable.ic_folder,
-                title = stringResource(R.string.files_info_title),
-                description = stringResource(R.string.files_info_body),
-            )
-        }
-
         if (filtered.isEmpty()) {
-            Spacer(modifier = Modifier.size(8.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
             MediaRoEmptyState(
                 iconRes = emptyIcon,
                 title = stringResource(emptyTitle),
-                description = stringResource(emptyDescription),
+                description = emptyDescription,
                 actionLabel = stringResource(
-                    if (filter == FileFilter.ALL) {
+                    if (filter == FileFilter.ALL && query.isBlank()) {
                         R.string.action_open_home
                     } else {
                         R.string.action_show_all
                     },
                 ),
                 onAction = {
-                    if (filter == FileFilter.ALL) {
+                    if (filter == FileFilter.ALL && query.isBlank()) {
                         onOpenHome()
                     } else {
                         filterName = FileFilter.ALL.name
+                        query = ""
                     }
                 },
             )
         } else {
-            Spacer(modifier = Modifier.size(12.dp))
+            Spacer(modifier = Modifier.size(MediaRoSpacing.sm))
             filtered.forEach { media ->
                 FileCard(
                     media = media,
                     onOpen = { onOpenFile(media) },
+                    onShare = { onShare(media) },
                     onExport = { onExport(media) },
                     onDelete = { onDelete(media) },
                 )
                 Spacer(modifier = Modifier.size(10.dp))
             }
         }
-        Spacer(modifier = Modifier.size(8.dp))
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+    }
+}
+
+@Composable
+private fun FileSortMenu(
+    sort: FileSort,
+    onSortChange: (FileSort) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.testTag("files-sort-button"),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_sort),
+                contentDescription = stringResource(R.string.files_sort_label),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            FileSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.labelRes)) },
+                    onClick = {
+                        expanded = false
+                        onSortChange(option)
+                    },
+                    trailingIcon = {
+                        if (option == sort) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -252,14 +372,16 @@ private fun FilesScreenContent(
 private fun FileCard(
     media: DownloadedMedia,
     onOpen: () -> Unit,
+    onShare: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     MediaRoCard(modifier = Modifier.testTag("file-${media.id}")) {
         Row(verticalAlignment = Alignment.Top) {
             MediaRoIconTile(iconRes = mediaIcon(media.mediaType))
-            Spacer(modifier = Modifier.width(12.dp))
-            androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+            Spacer(modifier = Modifier.width(MediaRoSpacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = media.displayName,
@@ -273,7 +395,7 @@ private fun FileCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     MediaRoStatusTag(text = stringResource(typeLabelRes(media.mediaType)))
                 }
-                Spacer(modifier = Modifier.size(4.dp))
+                Spacer(modifier = Modifier.size(3.dp))
                 Text(
                     text = fileDetails(media),
                     style = MaterialTheme.typography.bodySmall,
@@ -281,11 +403,41 @@ private fun FileCard(
                 )
             }
         }
-        Spacer(modifier = Modifier.size(8.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.size(MediaRoSpacing.xs))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FileAction(textRes = R.string.files_action_open, onClick = onOpen)
-            FileAction(textRes = R.string.files_action_export, onClick = onExport)
-            FileAction(textRes = R.string.files_action_delete, onClick = onDelete)
+            FileAction(textRes = R.string.files_action_share, onClick = onShare)
+            Spacer(modifier = Modifier.weight(1f))
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more_vert),
+                        contentDescription = stringResource(R.string.files_more_actions),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.files_action_export)) },
+                        onClick = {
+                            menuOpen = false
+                            onExport()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.files_action_delete)) },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -305,6 +457,20 @@ private fun FileFilter.matches(mediaType: MediaType): Boolean = when (this) {
     FileFilter.VIDEO -> mediaType == MediaType.VIDEO
     FileFilter.AUDIO -> mediaType == MediaType.AUDIO
     FileFilter.IMAGE -> mediaType == MediaType.IMAGE
+}
+
+private fun DownloadedMedia.matches(query: String): Boolean {
+    val needle = query.trim().lowercase(Locale.ROOT)
+    if (needle.isEmpty()) return true
+    return displayName.lowercase(Locale.ROOT).contains(needle) ||
+        sourceHost?.lowercase(Locale.ROOT)?.contains(needle) == true ||
+        mimeType?.lowercase(Locale.ROOT)?.contains(needle) == true
+}
+
+private fun FileSort.comparator(): Comparator<DownloadedMedia> = when (this) {
+    FileSort.NEWEST -> compareByDescending<DownloadedMedia> { it.createdAtEpochMillis }
+    FileSort.OLDEST -> compareBy<DownloadedMedia> { it.createdAtEpochMillis }
+    FileSort.NAME -> compareBy<DownloadedMedia> { it.displayName.lowercase(Locale.ROOT) }
 }
 
 @StringRes
@@ -327,7 +493,7 @@ private fun fileDetails(media: DownloadedMedia): String {
     media.mimeType?.let(parts::add)
     media.sizeBytes?.let { parts += formatBytes(it) }
     media.sourceHost?.let(parts::add)
-    return parts.joinToString(" | ")
+    return parts.joinToString(" · ")
 }
 
 private fun formatBytes(bytes: Long): String = when {
@@ -345,13 +511,14 @@ private fun FilesScreenLightPreview() {
             files = previewFiles(),
             onOpenHome = {},
             onOpenFile = {},
+            onShare = {},
             onExport = {},
             onDelete = {},
         )
     }
 }
 
-@Preview(name = "File Saya Gelap", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(name = "File Saya Gelap", showBackground = true, dark = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun FilesScreenDarkPreview() {
     MediaRoTheme(themeMode = ThemeMode.DARK) {
@@ -359,6 +526,7 @@ private fun FilesScreenDarkPreview() {
             files = previewFiles(),
             onOpenHome = {},
             onOpenFile = {},
+            onShare = {},
             onExport = {},
             onDelete = {},
         )
