@@ -284,7 +284,9 @@ Workflow `.github/workflows/android-ci.yml` berjalan pada push dan pull request 
 10. Memverifikasi identitas APK.
 11. Mengunggah debug APK sebagai artifact.
 
-Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumnya, job berhenti setelah 25 detik dengan log `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused`; runner hosted tersebut tidak mengekspos `/dev/kvm`. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/MediaRo/actions).
+Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumnya, job berhenti setelah 25 detik dengan log `You're running a Linux VM where hardware acceleration is not available` dan `adb ... emu kill` gagal `Connection refused`; runner hosted tersebut tidak mengekspos `/dev/kvm`. Jalankan `./gradlew connectedDebugAndroidTest` secara lokal pada perangkat atau emulator yang mendukung akselerasi perangkat keras. Workflow CodeQL menganalisis Kotlin/Java pada push, pull request, serta jadwal mingguan. Semua GitHub Actions dikunci ke commit SHA, bukan tag yang dapat berubah. Dependabot dikonfigurasi untuk dependensi Gradle dan GitHub Actions. Workflow CI dan CodeQL tidak membutuhkan secret. Status workflow dapat dilihat di halaman [Actions](https://github.com/prasetyoaldo188-dev/MediaRo/actions).
+
+Workflow `.github/workflows/android-release.yml` adalah jalur manual untuk signed release. Workflow hanya berjalan melalui `workflow_dispatch` dengan konfirmasi `RELEASE`, memakai empat secret signing, memverifikasi signature serta identitas APK, dan mengunggah artifact. Workflow ini tidak menerbitkan GitHub Release otomatis. Prosedur lengkap ada di [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md).
 
 ## Dokumentasi
 
@@ -301,5 +303,6 @@ Eksekusi emulator tidak dijalankan pada runner GitHub-hosted. Pada run sebelumny
 - [docs/PHASE-9-QA-REPORT.md](docs/PHASE-9-QA-REPORT.md)
 - [docs/adr/0001-kotlin-only-core.md](docs/adr/0001-kotlin-only-core.md)
 - [docs/adr/0002-no-third-party-extractor.md](docs/adr/0002-no-third-party-extractor.md)
+- [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md)
 
 Dokumen Phase 1 sampai Phase 8 adalah arsip historis. Nama dan applicationId lama pada dokumen tersebut sengaja dipertahankan untuk merekam kondisi saat fase itu dikerjakan. Identitas yang berlaku saat ini adalah MediaRo `id.my.mediaro`.
