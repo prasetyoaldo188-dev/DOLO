@@ -3,6 +3,7 @@ package id.prasetyoaldo.dolo.data.download.storage
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.OpenableColumns
 import java.io.File
 
 class DownloadFileExporter(
@@ -25,24 +26,37 @@ class DownloadFileExporter(
         if (isFileProviderUri(uri)) {
             deleteFileProviderUri(uri)
         } else {
-            resolver.delete(uri, null, null) >= 0
+            resolver.delete(uri, null, null)
+            !exists(uri)
         }
     }.getOrDefault(false)
+
+    fun resolve(uri: Uri): File? = runCatching {
+        if (!isFileProviderUri(uri)) return@runCatching null
+        val segments = uri.pathSegments
+        if (segments.size < 2) return@runCatching null
+        val root = fileProviderRoot(segments.first()) ?: return@runCatching null
+        val relative = segments.drop(1).joinToString(File.separator)
+        if (relative.isBlank()) return@runCatching null
+        val canonicalRoot = root.canonicalFile
+        val file = File(canonicalRoot, relative).canonicalFile
+        if (!file.path.startsWith(canonicalRoot.path + File.separator)) return@runCatching null
+        file
+    }.getOrNull()
 
     private fun isFileProviderUri(uri: Uri): Boolean =
         uri.scheme == "content" && uri.authority == "${appContext.packageName}.fileprovider"
 
     private fun deleteFileProviderUri(uri: Uri): Boolean {
-        val segments = uri.pathSegments
-        if (segments.size < 2) return false
-        val root = fileProviderRoot(segments.first()) ?: return false
-        val relative = segments.drop(1).joinToString(File.separator)
-        if (relative.isBlank()) return false
-        val canonicalRoot = root.canonicalFile
-        val file = File(canonicalRoot, relative).canonicalFile
-        if (!file.path.startsWith(canonicalRoot.path + File.separator)) return false
-        return !file.exists() || file.delete()
+        val file = resolve(uri) ?: return false
+        if (!file.exists()) return true
+        return file.delete() && !file.exists()
     }
+
+    private fun exists(uri: Uri): Boolean = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor -> cursor.moveToFirst() } ?: true
+    }.getOrDefault(true)
 
     private fun fileProviderRoot(name: String): File? {
         val external = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)

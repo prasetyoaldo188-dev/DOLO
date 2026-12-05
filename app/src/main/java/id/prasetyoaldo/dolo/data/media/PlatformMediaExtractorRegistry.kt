@@ -4,16 +4,15 @@ import id.prasetyoaldo.dolo.domain.model.UrlPlatform
 
 class PlatformMediaExtractorRegistry(
     embeddedJsonParser: EmbeddedJsonMediaParser,
+    additionalExtractors: Map<UrlPlatform, PlatformMediaExtractor> = emptyMap(),
 ) {
     private val extractors = mapOf(
         UrlPlatform.TIKTOK to TikTokMediaExtractor(embeddedJsonParser),
         UrlPlatform.INSTAGRAM to InstagramMediaExtractor(embeddedJsonParser),
-        UrlPlatform.FACEBOOK to FacebookMediaExtractor(),
         UrlPlatform.YOUTUBE to YouTubeMediaExtractor(embeddedJsonParser),
-        UrlPlatform.PINTEREST to PinterestMediaExtractor(),
         UrlPlatform.X to XMediaExtractor(embeddedJsonParser),
         UrlPlatform.REDDIT to RedditMediaExtractor(embeddedJsonParser),
-    )
+    ) + additionalExtractors
 
     fun extractorFor(platform: UrlPlatform?): PlatformMediaExtractor? =
         platform?.let(extractors::get)

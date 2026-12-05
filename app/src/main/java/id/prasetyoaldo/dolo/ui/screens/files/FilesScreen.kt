@@ -67,7 +67,7 @@ fun FilesScreen(
     fileExporter: DownloadFileExporter,
     onOpenHome: () -> Unit,
     onOpenFile: (DownloadedMedia) -> Unit,
-    onFileDeleted: (String) -> Unit = {},
+    onFileDeleted: suspend (String) -> Boolean = { true },
     modifier: Modifier = Modifier,
 ) {
     val filesFlow = remember(historyRepository) { historyRepository.observeAll() }
@@ -106,36 +106,18 @@ fun FilesScreen(
                     onClick = {
                         deleteTarget = null
                         scope.launch {
-                            val deleted = withContext(Dispatchers.IO) {
-                                fileExporter.delete(Uri.parse(media.contentUri))
-                            }
-                            if (deleted) {
-                                val historyDeleted = runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        historyRepository.delete(media.id)
-                                    }
-                                }.isSuccess
-                                if (historyDeleted) {
-                                    onFileDeleted(media.id)
-                                    Toast.makeText(
-                                        context,
-                                        R.string.files_delete_success,
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                            val deleted = runCatching {
+                                withContext(Dispatchers.IO) { onFileDeleted(media.id) }
+                            }.getOrDefault(false)
+                            Toast.makeText(
+                                context,
+                                if (deleted) {
+                                    R.string.files_delete_success
                                 } else {
-                                    Toast.makeText(
-                                        context,
-                                        R.string.files_delete_failed,
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    R.string.files_delete_failed,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
+                                    R.string.files_delete_failed
+                                },
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                 ) {

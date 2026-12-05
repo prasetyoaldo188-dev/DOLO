@@ -115,12 +115,20 @@ class PlatformMediaExtractorsTest {
     }
 
     @Test
-    fun registryReturnsAnExtractorForEverySupportedPlatform() {
+    fun registryOnlyReturnsExtractorsForPlatformsWithDedicatedParsers() {
         val registry = PlatformMediaExtractorRegistry(EmbeddedJsonMediaParser())
 
-        UrlPlatform.entries.forEach { platform ->
+        listOf(
+            UrlPlatform.TIKTOK,
+            UrlPlatform.INSTAGRAM,
+            UrlPlatform.YOUTUBE,
+            UrlPlatform.X,
+            UrlPlatform.REDDIT,
+        ).forEach { platform ->
             assertNotNull(platform.name, registry.extractorFor(platform))
         }
+        assertNull(registry.extractorFor(UrlPlatform.FACEBOOK))
+        assertNull(registry.extractorFor(UrlPlatform.PINTEREST))
         assertNull(registry.extractorFor(null))
     }
 }

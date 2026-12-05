@@ -22,6 +22,14 @@ interface DownloadTaskDao {
     )
     suspend fun getInterrupted(): List<DownloadTaskEntity>
 
+    @Query(
+        "SELECT * FROM download_tasks " +
+            "WHERE status = 'CANCELLED' " +
+            "AND (destinationUri IS NOT NULL OR partialPath IS NOT NULL) " +
+            "ORDER BY updatedAtEpochMillis ASC",
+    )
+    suspend fun getCancelledWithArtifacts(): List<DownloadTaskEntity>
+
     @Query("SELECT * FROM download_tasks WHERE dedupKey = :dedupKey LIMIT 1")
     suspend fun findByDedupKey(dedupKey: String): DownloadTaskEntity?
 

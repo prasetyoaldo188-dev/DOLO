@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import id.prasetyoaldo.dolo.data.download.DownloadCoordinator
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -24,24 +26,33 @@ class DownloadsViewModel(
             initialValue = emptyList(),
         )
 
-    fun pause(taskId: String) {
-        viewModelScope.launch { runCatching { coordinator.pause(taskId) } }
+    private val _actionFailed = MutableStateFlow(false)
+    val actionFailed: StateFlow<Boolean> = _actionFailed
+
+    fun pause(taskId: String) = runAction { coordinator.pause(taskId) }
+
+    fun resume(taskId: String) = runAction { coordinator.resume(taskId) }
+
+    fun retry(taskId: String) = runAction { coordinator.retry(taskId) }
+
+    fun cancel(taskId: String) = runAction { coordinator.cancel(taskId) }
+
+    fun delete(taskId: String) = runAction { coordinator.delete(taskId) }
+
+    fun acknowledgeActionFailure() {
+        _actionFailed.value = false
     }
 
-    fun resume(taskId: String) {
-        viewModelScope.launch { runCatching { coordinator.resume(taskId) } }
-    }
-
-    fun retry(taskId: String) {
-        viewModelScope.launch { runCatching { coordinator.retry(taskId) } }
-    }
-
-    fun cancel(taskId: String) {
-        viewModelScope.launch { runCatching { coordinator.cancel(taskId) } }
-    }
-
-    fun delete(taskId: String) {
-        viewModelScope.launch { runCatching { coordinator.delete(taskId) } }
+    private fun runAction(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Throwable) {
+                _actionFailed.value = true
+            }
+        }
     }
 
     companion object {

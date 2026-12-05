@@ -36,5 +36,10 @@ interface DownloadStorage {
         sizeBytes: Long,
     ): StoredDownload
 
-    suspend fun delete(target: DownloadStorageTarget)
+    suspend fun finalizedSize(
+        target: DownloadStorageTarget,
+        expectedSize: Long,
+    ): Long?
+
+    suspend fun delete(target: DownloadStorageTarget): Boolean
 }

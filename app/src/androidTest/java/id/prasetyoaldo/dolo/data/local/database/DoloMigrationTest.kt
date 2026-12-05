@@ -119,8 +119,49 @@ class DoloMigrationTest {
         database.close()
     }
 
+    @Test
+    fun migratesVersionThreeToFourAndCreatesCleanupTable() {
+        helper.createDatabase(DATABASE_V3, 3).close()
+
+        val database = helper.runMigrationsAndValidate(
+            DATABASE_V3,
+            4,
+            true,
+            DoloDatabase.MIGRATION_3_4,
+        )
+
+        database.execSQL(
+            "INSERT INTO download_cleanup (" +
+                "taskId, destinationUri, partialPath, deleteHistory, deleteTask, " +
+                "clearSourceUrl, createdAtEpochMillis, updatedAtEpochMillis" +
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            arrayOf<Any?>(
+                "task-cleanup",
+                "content://media/external/downloads/9",
+                "/data/partial.part",
+                1,
+                1,
+                0,
+                10L,
+                20L,
+            ),
+        )
+        database.query(
+            "SELECT destinationUri, deleteHistory, deleteTask FROM download_cleanup " +
+                "WHERE taskId = ?",
+            arrayOf("task-cleanup"),
+        ).use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("content://media/external/downloads/9", cursor.getString(0))
+            assertEquals(1, cursor.getInt(1))
+            assertEquals(1, cursor.getInt(2))
+        }
+        database.close()
+    }
+
     private companion object {
         const val DATABASE_V1 = "migration-v1.db"
         const val DATABASE_V2 = "migration-v2.db"
+        const val DATABASE_V3 = "migration-v3.db"
     }
 }

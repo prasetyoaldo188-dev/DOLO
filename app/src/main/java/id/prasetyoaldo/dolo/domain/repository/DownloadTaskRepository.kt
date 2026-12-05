@@ -63,5 +63,7 @@ interface DownloadTaskRepository {
 
     suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask>
 
+    suspend fun getCancelledWithArtifacts(): List<DownloadTask>
+
     suspend fun clearAll()
 }

@@ -217,9 +217,7 @@ fun DoloApp(
                                 openContent(media.contentUri, media.mimeType)
                             },
                             onFileDeleted = { taskId ->
-                                scope.launch {
-                                    runCatching { downloadCoordinator.delete(taskId) }
-                                }
+                                runCatching { downloadCoordinator.delete(taskId) }.isSuccess
                             },
                         )
 

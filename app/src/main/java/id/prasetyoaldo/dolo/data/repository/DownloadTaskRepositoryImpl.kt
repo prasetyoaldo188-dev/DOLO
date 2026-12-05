@@ -195,6 +195,9 @@ class DownloadTaskRepositoryImpl(
     override suspend fun recoverInterrupted(updatedAtEpochMillis: Long): List<DownloadTask> =
         dao.getInterrupted().map { entity -> entity.toDomain(urlCipher) }
 
+    override suspend fun getCancelledWithArtifacts(): List<DownloadTask> =
+        dao.getCancelledWithArtifacts().map { entity -> entity.toDomain(urlCipher) }
+
     override suspend fun clearAll() {
         dao.clear()
     }

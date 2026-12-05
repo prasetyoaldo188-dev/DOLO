@@ -33,13 +33,23 @@ class MediaExtractionEngine(
                 error = MediaExtractionError.PARSE_ERROR,
             )
         }
+        var platformParseFailed = false
         val platformCandidates = try {
             extractorRegistry.extractorFor(platform)?.extract(document, baseUrl).orEmpty()
         } catch (exception: Exception) {
+            platformParseFailed = true
             emptyList()
         }
         val rawCandidates = generic.candidates + platformCandidates
         if (rawCandidates.isEmpty()) {
+            if (platformParseFailed) {
+                return MediaExtractionResult.empty(
+                    status = MediaExtractionStatus.PARSE_ERROR,
+                    sourceUrl = sourceUrl,
+                    platform = platform,
+                    error = MediaExtractionError.PARSE_ERROR,
+                )
+            }
             return MediaExtractionResult.empty(
                 status = if (generic.accessRestricted) {
                     MediaExtractionStatus.ACCESS_RESTRICTED

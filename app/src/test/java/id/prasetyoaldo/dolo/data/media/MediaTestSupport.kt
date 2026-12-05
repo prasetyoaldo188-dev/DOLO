@@ -8,19 +8,19 @@ import org.jsoup.nodes.Document
 object MediaTestSupport {
     val youtubeUrl = "https://www.youtube.com/watch?v=abc123".toHttpUrl()
 
-    fun engine(): MediaExtractionEngine {
-        val embedded = EmbeddedJsonMediaParser()
-        return MediaExtractionEngine(
-            genericParser = HtmlMediaMetadataParser(HtmlMetadataParser()),
-            extractorRegistry = PlatformMediaExtractorRegistry(embedded),
-            candidateFactory = MediaCandidateFactory(
-                urlValidator = MediaUrlValidator(),
-                formatDetector = MediaFormatDetector(),
-            ),
-            deduplicator = MediaCandidateDeduplicator(),
-            drmDetector = DrmDetector(),
-        )
-    }
+    fun engine(
+        extractorRegistry: PlatformMediaExtractorRegistry =
+            PlatformMediaExtractorRegistry(EmbeddedJsonMediaParser()),
+    ): MediaExtractionEngine = MediaExtractionEngine(
+        genericParser = HtmlMediaMetadataParser(HtmlMetadataParser()),
+        extractorRegistry = extractorRegistry,
+        candidateFactory = MediaCandidateFactory(
+            urlValidator = MediaUrlValidator(),
+            formatDetector = MediaFormatDetector(),
+        ),
+        deduplicator = MediaCandidateDeduplicator(),
+        drmDetector = DrmDetector(),
+    )
 
     fun document(html: String, baseUrl: String = youtubeUrl.toString()): Document =
         Jsoup.parse(html, baseUrl)

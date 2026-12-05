@@ -4,23 +4,27 @@ import id.prasetyoaldo.dolo.data.download.engine.DownloadFailure
 import id.prasetyoaldo.dolo.data.download.notification.DownloadNotifier
 import id.prasetyoaldo.dolo.data.download.scheduler.DownloadScheduler
 import id.prasetyoaldo.dolo.data.download.storage.DownloadStorage
-import id.prasetyoaldo.dolo.data.download.storage.DownloadStorageTarget
 import id.prasetyoaldo.dolo.domain.model.DownloadError
 import id.prasetyoaldo.dolo.domain.model.DownloadRequest
 import id.prasetyoaldo.dolo.domain.model.DownloadStatus
 import id.prasetyoaldo.dolo.domain.model.DownloadTask
 import id.prasetyoaldo.dolo.domain.repository.DownloadHistoryRepository
 import id.prasetyoaldo.dolo.domain.repository.DownloadTaskRepository
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 fun interface DownloadTaskExecutor {
     suspend fun execute(taskId: String)
@@ -33,10 +37,25 @@ class DownloadCoordinator(
     private val scheduler: DownloadScheduler,
     private val notifier: DownloadNotifier,
     private val executor: DownloadTaskExecutor,
+    cleanupRepository: DownloadCleanupRepository,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val cleanupDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
+    private val taskLocks = ConcurrentHashMap<String, Mutex>()
     private val downloadSlots = Semaphore(MAX_CONCURRENT_DOWNLOADS)
+    private val cleanup = DownloadCleanupManager(
+        repository = repository,
+        historyRepository = historyRepository,
+        storage = storage,
+        cleanupRepository = cleanupRepository,
+        currentTimeMillis = currentTimeMillis,
+    )
+
+    private suspend fun <T> withTaskLock(taskId: String, block: suspend () -> T): T {
+        val lock = taskLocks.computeIfAbsent(taskId) { Mutex() }
+        return lock.withLock { block() }
+    }
 
     suspend fun start(request: DownloadRequest): DownloadTask {
         val creation = repository.createIfAbsent(request)
@@ -67,6 +86,12 @@ class DownloadCoordinator(
             val job = scope.launch(start = CoroutineStart.LAZY) {
                 val self = coroutineContext[Job]
                 try {
+                    val admitted = withTaskLock(taskId) {
+                        if (jobs[taskId] !== self) return@withTaskLock false
+                        val task = repository.getById(taskId)
+                        task?.status == DownloadStatus.QUEUED
+                    }
+                    if (!admitted) return@launch
                     downloadSlots.withPermit {
                         executor.execute(taskId)
                     }
@@ -87,113 +112,174 @@ class DownloadCoordinator(
     }
 
     suspend fun pause(taskId: String) {
-        val task = repository.getById(taskId) ?: return
-        if (!task.status.canPause) return
-        jobs.remove(taskId)?.cancelAndJoin()
-        val latest = repository.getById(taskId) ?: return
-        if (latest.status.isTerminal) return
-        repository.updateStatus(
-            id = taskId,
-            status = DownloadStatus.PAUSED,
-            error = null,
-            retryCount = latest.retryCount,
-            updatedAtEpochMillis = currentTimeMillis(),
-        )
-        cancelSafely(taskId)
-        repository.getById(taskId)?.let(notifier::notifyProgress)
-    }
-
-    suspend fun resume(taskId: String) {
-        val task = repository.getById(taskId) ?: return
-        if (task.status != DownloadStatus.PAUSED) return
-        jobs.remove(taskId)?.cancelAndJoin()
-        val latest = repository.getById(taskId) ?: return
-        if (latest.status != DownloadStatus.PAUSED) return
-        if (latest.sourceUrl.isBlank()) {
+        withTaskLock(taskId) {
+            val task = repository.getById(taskId) ?: return@withTaskLock
+            if (!task.status.canPause) return@withTaskLock
+            jobs.remove(taskId)?.cancelAndJoin()
+            val latest = repository.getById(taskId) ?: return@withTaskLock
+            if (latest.status.isTerminal) return@withTaskLock
             repository.updateStatus(
                 id = taskId,
-                status = DownloadStatus.FAILED,
-                error = DownloadError.ENCRYPTION_ERROR,
+                status = DownloadStatus.PAUSED,
+                error = null,
                 retryCount = latest.retryCount,
                 updatedAtEpochMillis = currentTimeMillis(),
             )
-            repository.getById(taskId)?.let(notifier::notifyFailed)
-            return
+            cancelSafely(taskId)
+            repository.getById(taskId)?.let(notifier::notifyProgress)
         }
-        repository.updateStatus(
-            id = taskId,
-            status = DownloadStatus.QUEUED,
-            error = null,
-            retryCount = latest.retryCount,
-            updatedAtEpochMillis = currentTimeMillis(),
-        )
-        val queued = repository.getById(taskId) ?: return
-        notifier.notifyProgress(queued)
-        if (!scheduleSafely(queued)) {
-            failScheduling(queued)
+    }
+
+    suspend fun resume(taskId: String) {
+        withTaskLock(taskId) {
+            val task = repository.getById(taskId) ?: return@withTaskLock
+            if (task.status != DownloadStatus.PAUSED) return@withTaskLock
+            jobs.remove(taskId)?.cancelAndJoin()
+            val latest = repository.getById(taskId) ?: return@withTaskLock
+            if (latest.status != DownloadStatus.PAUSED) return@withTaskLock
+            if (latest.sourceUrl.isBlank()) {
+                repository.updateStatus(
+                    id = taskId,
+                    status = DownloadStatus.FAILED,
+                    error = DownloadError.ENCRYPTION_ERROR,
+                    retryCount = latest.retryCount,
+                    updatedAtEpochMillis = currentTimeMillis(),
+                )
+                repository.getById(taskId)?.let(notifier::notifyFailed)
+                return@withTaskLock
+            }
+            val cleanupCleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(taskId)
+            }
+            if (!cleanupCleared) {
+                throw IOException("Pembersihan unduhan sebelumnya belum selesai.")
+            }
+            repository.updateStatus(
+                id = taskId,
+                status = DownloadStatus.QUEUED,
+                error = null,
+                retryCount = latest.retryCount,
+                updatedAtEpochMillis = currentTimeMillis(),
+            )
+            val queued = repository.getById(taskId) ?: return@withTaskLock
+            notifier.notifyProgress(queued)
+            if (!scheduleSafely(queued)) {
+                failScheduling(queued)
+            }
         }
     }
 
     suspend fun retry(taskId: String) {
-        val task = repository.getById(taskId) ?: return
-        if (!task.status.canRetry) return
-        jobs.remove(taskId)?.cancelAndJoin()
-        val latest = repository.getById(taskId) ?: return
-        if (!latest.status.canRetry) return
-        if (latest.sourceUrl.isBlank()) return
-        repository.updateStatus(
-            id = taskId,
-            status = DownloadStatus.QUEUED,
-            error = null,
-            retryCount = 0,
-            updatedAtEpochMillis = currentTimeMillis(),
-        )
-        val queued = repository.getById(taskId) ?: return
-        notifier.notifyProgress(queued)
-        if (!scheduleSafely(queued)) {
-            failScheduling(queued)
+        withTaskLock(taskId) {
+            val task = repository.getById(taskId) ?: return@withTaskLock
+            if (!task.status.canRetry) return@withTaskLock
+            jobs.remove(taskId)?.cancelAndJoin()
+            val latest = repository.getById(taskId) ?: return@withTaskLock
+            if (!latest.status.canRetry) return@withTaskLock
+            if (latest.sourceUrl.isBlank()) return@withTaskLock
+            val cleanupCleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(taskId)
+            }
+            if (!cleanupCleared) {
+                throw IOException("Pembersihan unduhan sebelumnya belum selesai.")
+            }
+            repository.updateStatus(
+                id = taskId,
+                status = DownloadStatus.QUEUED,
+                error = null,
+                retryCount = 0,
+                updatedAtEpochMillis = currentTimeMillis(),
+            )
+            val queued = repository.getById(taskId) ?: return@withTaskLock
+            notifier.notifyProgress(queued)
+            if (!scheduleSafely(queued)) {
+                failScheduling(queued)
+            }
         }
     }
 
     suspend fun cancel(taskId: String) {
-        val task = repository.getById(taskId) ?: return
-        if (!task.status.canCancel) return
-        jobs.remove(taskId)?.cancelAndJoin()
-        val latest = repository.getById(taskId) ?: return
-        if (!latest.status.canCancel) return
-        repository.updateStatus(
-            id = taskId,
-            status = DownloadStatus.CANCELLED,
-            error = null,
-            retryCount = latest.retryCount,
-            updatedAtEpochMillis = currentTimeMillis(),
-        )
-        cancelSafely(taskId)
-        withContext(Dispatchers.IO) {
-            runCatching { storage.delete(targetFor(latest)) }
+        withTaskLock(taskId) {
+            val task = repository.getById(taskId) ?: return@withTaskLock
+            if (!task.status.canCancel) return@withTaskLock
+            jobs.remove(taskId)?.cancelAndJoin()
+            val latest = repository.getById(taskId) ?: return@withTaskLock
+            if (!latest.status.canCancel) return@withTaskLock
+            val cancelled = repository.updateStatus(
+                id = taskId,
+                status = DownloadStatus.CANCELLED,
+                error = null,
+                retryCount = latest.retryCount,
+                updatedAtEpochMillis = currentTimeMillis(),
+            )
+            if (!cancelled && repository.getById(taskId)?.status != DownloadStatus.CANCELLED) {
+                return@withTaskLock
+            }
+            cancelSafely(taskId)
+            val queued = cleanup.enqueue(
+                task = latest,
+                deleteTask = false,
+                clearSourceUrl = true,
+            )
+            if (!queued) {
+                throw IOException("Pembersihan unduhan belum dapat disimpan.")
+            }
+            runCatching { repository.clearSourceUrl(taskId, currentTimeMillis()) }
+            notifier.cancel(taskId)
+            val cleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(taskId)
+            }
+            if (!cleared) {
+                throw IOException("File unduhan belum dapat dibersihkan.")
+            }
         }
-        runCatching { repository.clearSourceUrl(taskId, currentTimeMillis()) }
-        notifier.cancel(taskId)
     }
 
     suspend fun delete(taskId: String) {
-        val task = repository.getById(taskId)
-        jobs.remove(taskId)?.cancelAndJoin()
-        val latest = repository.getById(taskId) ?: task
-        cancelSafely(taskId)
-        if (latest != null) {
-            withContext(Dispatchers.IO) {
-                runCatching { storage.delete(targetFor(latest)) }
+        withTaskLock(taskId) {
+            val task = repository.getById(taskId)
+            jobs.remove(taskId)?.cancelAndJoin()
+            val latest = repository.getById(taskId) ?: task
+            cancelSafely(taskId)
+            if (latest != null) {
+                val queued = cleanup.enqueue(
+                    task = latest,
+                    deleteTask = true,
+                    clearSourceUrl = true,
+                )
+                if (!queued) {
+                    throw IOException("Pembersihan unduhan belum dapat disimpan.")
+                }
             }
+            val cleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(taskId)
+            }
+            if (!cleared) {
+                throw IOException("File unduhan belum dapat dihapus.")
+            }
+            notifier.cancel(taskId)
         }
-        runCatching { historyRepository.delete(taskId) }
-        runCatching { repository.delete(taskId) }
-        notifier.cancel(taskId)
     }
 
     suspend fun recoverInterrupted() {
+        withContext(NonCancellable + cleanupDispatcher) {
+            cleanup.processAll()
+        }
+        repository.getCancelledWithArtifacts().forEach { task ->
+            val queued = cleanup.enqueueIfAbsent(task = task, clearSourceUrl = true)
+            if (queued) {
+                withContext(NonCancellable + cleanupDispatcher) {
+                    cleanup.process(task.id)
+                }
+            }
+        }
         val interrupted = repository.recoverInterrupted(currentTimeMillis())
         interrupted.forEach { task ->
+            if (activeJob(task.id)?.isActive == true) return@forEach
+            val cleanupCleared = withContext(NonCancellable + cleanupDispatcher) {
+                cleanup.process(task.id)
+            }
+            if (!cleanupCleared) return@forEach
             if (task.sourceUrl.isBlank()) {
                 repository.updateStatus(
                     id = task.id,
@@ -240,14 +326,6 @@ class DownloadCoordinator(
     }
 
     fun activeJob(taskId: String): Job? = jobs[taskId]
-
-    private fun targetFor(task: DownloadTask): DownloadStorageTarget =
-        DownloadStorageTarget(
-            destinationUri = task.destinationUri,
-            partialPath = task.partialPath,
-            displayName = task.displayName,
-            existingBytes = task.downloadedBytes,
-        )
 
     private companion object {
         const val MAX_CONCURRENT_DOWNLOADS = 2
