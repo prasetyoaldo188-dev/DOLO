@@ -55,7 +55,7 @@ class DownloadFileExporter(
 
     private fun exists(uri: Uri): Boolean = runCatching {
         resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
-            ?.use { cursor -> cursor.moveToFirst() }
+            ?.use { cursor -> cursor.moveToFirst() } ?: true
     }.getOrDefault(true)
 
     private fun fileProviderRoot(name: String): File? {
