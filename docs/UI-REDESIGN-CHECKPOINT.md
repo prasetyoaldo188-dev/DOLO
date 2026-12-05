@@ -2,8 +2,10 @@
 
 Date: 2026-12-05
 Branch: `feature/ssstik-provider-integration`
+PR: #6
 Last code commit verified by CI: `4d08923 fix(files): resolve configuration-aware share title lint error`
-Working tree: clean; redesign and fixes pushed to `origin/feature/ssstik-provider-integration`
+Documentation checkpoint before final sync: `7f6065b docs(ui): record successful CI validation and visual blocker`
+Working tree: clean; redesign, fixes, and documentation are pushed to `origin/feature/ssstik-provider-integration`
 
 ## Objective
 
@@ -40,26 +42,31 @@ Premium Vibrant redesign for MediaRo: electric violet identity, cyan/coral accen
 
 ## CI Validation
 
-- GitHub Actions Android CI run `47549444308` succeeded on `4d08923`.
-- CI steps passed: unit tests, instrumented-test compilation, Room schema export/upload, lint, debug APK build, APK identity verification, and APK upload.
-- Debug APK artifact `mediaro-debug-apk` was downloaded successfully.
+- Android CI run `47551675395`: **PASS** on PR #6 HEAD `7f6065b`.
+- CodeQL run `47551675609`: **PASS** on PR #6 HEAD `7f6065b`.
+- Unit tests (`testDebugUnitTest`): **PASS**.
+- Instrumented tests (`assembleDebugAndroidTest`): **compiled only, not executed**.
+- Lint (`lintDebug`): **PASS**.
+- Debug APK build (`assembleDebug`): **PASS**, APK identity verified, artifact uploaded.
+- APK artifact: `mediaro-debug-apk`, file `app-debug.apk`.
 - CI-found issues fixed: missing `DrawableRes` import, invalid `@Preview(dark = true)` parameter, and `LocalContext.getString` lint error in the share flow.
 - Contrast and touch targets were tightened for hero pills, on-brand connectivity, filter chips, and candidate download buttons.
 
 ## Not Completed / Blocked
 
+- Visual verification on a real device has **not** been performed. The Redmi 13 is available for testing, but no screenshots have been captured or reviewed.
+- Instrumented tests were compiled by CI but not executed.
 - Local Gradle compile/test/lint remains blocked because the environment has no Android SDK.
-- Visual verification is blocked: no emulator or device with screenshot access is available.
-  - Termux `screencap` fails with `Failed to take take screenshot. Capturing failed.`
-  - Local `pm install` is blocked by MIUI/XSpace permission checks.
-  - A temporary GitHub Actions emulator workflow could not boot: the runner has no KVM, and the emulator rejects software CPU emulation (`-accel off`). The temporary workflow/branch was removed.
-- Instrumented tests were compiled by CI but not executed, because no emulator was available.
+- Termux `screencap` fails, and local `pm install` is blocked by MIUI/XSpace permission checks. Use Android Package Installer or `adb install -r` from a host with USB debugging.
+- A temporary GitHub Actions emulator workflow could not boot because the runner had no KVM; the temporary workflow/branch was removed.
+- Device testing guide: `docs/DEVICE-VISUAL-TESTING.md`.
 - Dead string cleanup is done for the metadata-stage remnants; some unused non-metadata strings may still produce lint warnings.
 
 ## Verification Performed
 
-- GitHub Actions Android CI: success (`47549444308`), including build, unit tests, lint, instrumented-test compilation, and APK identity check.
-- CI APK artifact downloaded and inspected as a valid debug APK.
+- GitHub Actions Android CI: success (`47551675395`), including build, unit tests, lint, instrumented-test compilation, and APK identity check.
+- GitHub Actions CodeQL: success (`47551675609`).
+- CI APK artifact `mediaro-debug-apk` / `app-debug.apk` downloaded and inspected as a valid debug APK.
 - `git diff --check`: clean.
 - `strings.xml` parsed as valid XML; no duplicate string names.
 - All `R.string.*` and `R.drawable.*` references in Kotlin sources resolve to existing resources.
@@ -100,12 +107,14 @@ Added files:
 - `app/src/main/res/drawable/ic_sort.xml`
 - `app/src/main/res/drawable/ic_system_mode.xml`
 - `docs/UI-REDESIGN-CHECKPOINT.md`
+- `docs/DEVICE-VISUAL-TESTING.md`
 
 ## Next Steps
 
-1. Run instrumented tests on a device or emulator, especially `MainActivityTest` and `MediaRoMediaCandidatesSectionTest`.
-2. Visually verify Beranda, Unduhan, File Saya, Pengaturan, bottom navigation, dialogs, loading, empty, and error states in light and dark modes on a device or emulator with screenshot access.
-3. Recheck all diffs before any merge.
+1. Install `app-debug.apk` on the Redmi 13 using `docs/DEVICE-VISUAL-TESTING.md`.
+2. Capture the required light/dark screenshots and review them before making any visual-verification claim.
+3. Run instrumented tests on the device, especially `MainActivityTest` and `MediaRoMediaCandidatesSectionTest`.
+4. Update this checkpoint with actual device results and recheck all diffs before any merge.
 
 ## Integrity Notes
 
